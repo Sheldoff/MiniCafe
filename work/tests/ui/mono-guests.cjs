@@ -82,7 +82,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { pid, guest },
         );
-        await page.evaluate(() => send());
+        await page.evaluate(() => send("card"));
         await page.waitForFunction(() => cart.length === 0 && !busy);
         const backup = await (
           await context.request.get(url + "/api/backup", { headers })
@@ -110,7 +110,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         change("cash");
         add(pid);
       }, pid);
-      await page.evaluate(() => send());
+      await page.evaluate(() => send("card"));
       assert.equal(
         await page.locator("#guest").getAttribute("aria-invalid"),
         "true",
@@ -119,7 +119,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await page.evaluate(() => {
         document.querySelector("#guest").value = "Іван";
       });
-      await page.evaluate(() => send());
+      await page.evaluate(() => send("card"));
       await page.waitForFunction(() => cart.length === 0);
       assert.equal(await page.evaluate(() => data.next_guest_number), 3);
       await page.evaluate(() => change("appearance"));
