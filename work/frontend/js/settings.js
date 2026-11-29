@@ -229,10 +229,6 @@ function settingsExtras() {
     "beforeend",
     "<button onclick=\"change('appearance')\">Оформлення</button>",
   );
-  panel.insertAdjacentHTML(
-    "beforeend",
-    `<form class="checkout-discount-settings" onsubmit="event.preventDefault();saveCheckoutDiscount(this)"><h2>Знижка в касі</h2><label for="checkoutDiscount">Знижка за довгим натисканням, %</label><div class="checkout-discount-fields"><input id="checkoutDiscount" name="discount" type="number" inputmode="numeric" required min="1" max="100" step="1" value="${checkoutDiscount()}"><button type="submit">Зберегти</button></div><p class="muted">Утримання застосовує знижку до однієї одиниці. Ціну після знижки округлюємо вгору до 5 грн.</p></form>`,
-  );
   const button = actions.querySelector("#onlinePayToggle");
   if (button)
     button.textContent =
@@ -279,7 +275,7 @@ function locationsPage(id = "", fromHistory = false) {
         : [editing.bar_target || "bar", editing.delivery_target || "delivery"]),
     basic = ["cash", "bar", "delivery"].includes(id),
     colors = [...new Set(rows.map((l) => l.color))];
-  host.innerHTML = `<section class="panel settings-page"><h2>${saved ? "Редагувати локацію" : "Створити локацію"}</h2><form id="locationForm"><label>Функціонал і група в меню<select id="locationKind" ${basic ? "disabled" : ""}><option value="cash">Каса</option><option value="bar">Бариста</option><option value="delivery">Видача</option></select></label><label>Назва в бічному меню<input id="locationName" maxlength="80" required value="${esc(editing.name)}"></label><div id="locationCashRules"><label class="location-target"><input id="guestNameRequired" type="checkbox" ${editing.guest_name_required ? "checked" : ""}>Ім’я гостя обов’язкове</label><label>Префікс автоматичного гостя<input id="guestPrefix" maxlength="40" value="${esc(editing.guest_prefix ?? "Гість №")}" autocomplete="off" spellcheck="false"></label><p class="muted">Текст перед номером зберігається точно, включно з пробілом у кінці. Наприклад: «Н» → Н2, «низ » → низ 2.</p><p class="muted">Коли вимкнено, порожнє поле автоматично стає «Гість №…». Введене ім’я не витрачає номер.</p><fieldset><legend>Куди відправляти замовлення</legend><p class="muted">Оберіть потрібних бариста та видачі. Напої йдуть тільки бариста, їжа — тільки на видачу. Якщо обрано кілька черг одного типу, відмітки виконання спільні. Якщо відповідної черги не обрано, використовується основна.</p><div id="locationTargets">${rows
+  host.innerHTML = `<section class="panel settings-page"><h2>${saved ? "Редагувати локацію" : "Створити локацію"}</h2><form id="locationForm"><label>Функціонал і група в меню<select id="locationKind" ${basic ? "disabled" : ""}><option value="cash">Каса</option><option value="bar">Бариста</option><option value="delivery">Видача</option></select></label><label>Назва в бічному меню<input id="locationName" maxlength="80" required value="${esc(editing.name)}"></label><div id="locationCashRules"><label class="location-target"><input id="guestNameRequired" type="checkbox" ${editing.guest_name_required ? "checked" : ""}>Ім’я гостя обов’язкове</label><label>Префікс автоматичного гостя<input id="guestPrefix" maxlength="40" value="${esc(editing.guest_prefix ?? "Гість №")}" autocomplete="off" spellcheck="false"></label><p class="muted">Текст перед номером зберігається точно, включно з пробілом у кінці. Наприклад: «Н» → Н2, «низ » → низ 2.</p><p class="muted">Номер додається під час оплати, якщо в касі натиснуто кнопку «№».</p><fieldset><legend>Куди відправляти замовлення</legend><p class="muted">Оберіть потрібних бариста та видачі. Напої йдуть тільки бариста, їжа — тільки на видачу. Якщо обрано кілька черг одного типу, відмітки виконання спільні. Якщо відповідної черги не обрано, використовується основна.</p><div id="locationTargets">${rows
     .filter((l) => l.kind !== "cash" && l.id !== id)
     .map(
       (l) =>
@@ -408,6 +404,8 @@ function captureLocationDraft() {
   cashLocationDrafts.set(activeLocation, {
     cart: JSON.parse(JSON.stringify(cart)),
     gift: giftOrder,
+    numberGuest,
+    paidCheckout,
     draft,
     mixedAuto,
     payMode,
@@ -424,6 +422,8 @@ cash = function () {
   if (changing) {
     cart = saved?.cart || [];
     giftOrder = saved?.gift || false;
+    numberGuest = saved?.numberGuest || false;
+    paidCheckout = saved?.paidCheckout || null;
     draft =
       saved?.draft ||
       crypto.randomUUID?.() ||
@@ -439,6 +439,8 @@ cash = function () {
     payMode = saved.payMode || "mixed";
     highlightPay();
     changeDue();
+    updateGuestHint();
+    renderPaidCheckout();
   }
 };
 

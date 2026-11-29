@@ -26,6 +26,15 @@ public class GuestNamesTest {
   check(Arrays.equals(before,s.backup()),"Required rejection changed state");
   s.mutate("/api/order",sale("required","Іван"));check(s.state().getInt("next_guest_number")==3,"Required named sale consumed number");
   s.mutate("/api/location/save",loc(false));s.mutate("/api/order",sale("three",""));guest(s,"Гість №3");
+  s.mutate("/api/order", sale("plain", "").put("number_guest", false));
+  guest(s, "Гість");
+  check(s.state().getInt("next_guest_number") == 4, "Unnumbered order advanced counter");
+  s.mutate("/api/order", sale("numbered-name", "Іван").put("number_guest", true));
+  guest(s, "Іван · №4");
+  s.mutate("/api/order", sale("numbered-name", "Іван").put("number_guest", true));
+  check(s.state().getInt("next_guest_number") == 5, "Numbered retry advanced counter");
+  s.mutate("/api/order", sale("numbered-anonymous", "").put("number_guest", true));
+  guest(s, "Гість №5");
   System.out.println("PASS anonymous guest sequence, named sales, atomic failures/retries, restart and required cash setting");
  }
 }

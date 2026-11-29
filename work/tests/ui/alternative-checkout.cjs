@@ -24,9 +24,20 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
         orderBodies.push(route.request().postDataJSON());
         await route.fulfill({ json: { id: 1 } });
       });
+      await amount(1000).click();
+      await page.getByRole("button", { name: "Відняти 5 грн" }).click();
+      assert.equal(await page.locator("#received").inputValue(), "5.00");
+      await page.getByRole("button", { name: "Відняти 10 грн" }).click();
+      assert.equal(await page.locator("#received").inputValue(), "0.00");
       const addItem = () => page.locator('[data-product="1"]').click();
       await addItem();
       await page.locator("#guest").fill("Перевірка каси");
+      assert.match(await page.locator("#change").textContent(), /Не вистачає/);
+      assert(
+        await page
+          .locator("#change")
+          .evaluate((element) => element.classList.contains("payment-error")),
+      );
       await amount(500).click();
       await page.getByRole("button", { name: "Готівка", exact: true }).click();
       assert.match(await page.locator("#change").textContent(), /Не вистачає/);
@@ -39,6 +50,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       await page.waitForFunction(() => !busy && !cart.length);
       assert.equal(orderBodies[0].cash_given, 49000);
       assert.equal(orderBodies[0].card_amount, 0);
+      assert.equal(orderBodies[0].number_guest, false);
       const product = page.locator('[data-product="1"]');
       assert.equal(
         await page.evaluate(() => discountedCheckoutPrice(3500)),
@@ -54,7 +66,10 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       );
       assert.equal(
         await page.locator(".custom-price-label").textContent(),
-        "Знижка",
+        await page.evaluate(
+          (price) => "Знижка " + money(price - orderTotal()),
+          regularPrice,
+        ),
       );
       await page.locator("#guest").fill("Карткова оплата");
       await amount(10000).click();
@@ -79,11 +94,31 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
         await page.getByRole("radio", { name: "Спрощена каса" }).isChecked(),
       );
       await page.getByRole("radio", { name: "Каса з введенням" }).check();
-      await page.evaluate(() => change("server"));
-      const discount = page.getByRole("spinbutton", { name: /Знижка/ });
+      const slow = page.getByRole("checkbox", { name: "Повільний режим" });
+      await slow.check();
+      const discount = page.getByRole("spinbutton", {
+        name: "Загальна знижка, %",
+      });
       assert.equal(await discount.inputValue(), "50");
       await discount.fill("25");
-      await page.locator(".checkout-discount-settings button").click();
+      await page.getByRole("button", { name: "Зберегти загальну" }).click();
+      const category = await page.evaluate(
+        () => data.products.find((item) => item.id === 1).category,
+      );
+      await page.locator("#checkoutDiscountCategory").selectOption(category);
+      await page.locator("#checkoutCategoryPercent").fill("60");
+      await page
+        .getByRole("button", { name: "Зберегти для категорії" })
+        .click();
+      await page.getByRole("button", { name: "Редагувати" }).click();
+      assert.equal(
+        await page.locator("#checkoutCategoryPercent").inputValue(),
+        "60",
+      );
+      await page.locator("#checkoutCategoryPercent").fill("40");
+      await page
+        .getByRole("button", { name: "Зберегти для категорії" })
+        .click();
       await page.reload();
       await page.evaluate(() => change("cash"));
       await page.locator("#received").waitFor();
@@ -93,8 +128,39 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       assert.equal(await page.evaluate(() => cart[0].qty), 1);
       assert.equal(
         await page.evaluate(() => orderTotal()),
+        Math.ceil((regularPrice * 0.6) / 500) * 500,
+      );
+      await page.locator("#guest").fill("Повільний чек");
+      await page.locator("#numberGuest").click();
+      await page.locator("#send").click();
+      await page.locator("#paidCheckoutNotice").waitFor();
+      assert.equal(orderBodies[2].number_guest, true);
+      assert.equal(await page.evaluate(() => cart.length), 1);
+      await page.evaluate(() => send());
+      assert.equal(orderBodies.length, 3);
+      await page.locator("#nextCashOrder").click();
+      assert.equal(await page.evaluate(() => cart.length), 0);
+      assert.equal(
+        await page.locator("#numberGuest").getAttribute("aria-pressed"),
+        "false",
+      );
+
+      await page.evaluate(() => change("appearance"));
+      await page.getByRole("button", { name: "Видалити" }).click();
+      await page.evaluate(() => change("cash"));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await product.click({ delay: 400 });
+      await page.locator("#cartTab").click();
+      assert.equal(
+        await page.evaluate(() => orderTotal()),
         Math.ceil((regularPrice * 0.75) / 500) * 500,
       );
+      await page.locator("#guest").fill("Мобільний чек");
+      await page.locator("#send").click();
+      await page.locator("#paidCheckoutNotice").waitFor();
+      assert.equal(orderBodies[3].number_guest, false);
+      await page.getByRole("button", { name: "Меню", exact: true }).click();
+      assert.equal(await page.evaluate(() => cart.length), 0);
     } finally {
       await browser.close();
     }

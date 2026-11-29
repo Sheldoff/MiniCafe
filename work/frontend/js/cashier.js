@@ -1,3 +1,11 @@
+let numberGuest = false,
+  paidCheckout = null,
+  slowPaymentLocation = null;
+
+function cashOrderLocked() {
+  return !!paidCheckout || slowPaymentLocation === renderedCashLocation;
+}
+
 function productUnavailable(p) {
   return (
     !!p.sold_out ||
@@ -13,6 +21,7 @@ function pageMenu(delta) {
 }
 
 function step(i, d) {
+  if (cashOrderLocked()) return;
   const p = data.products.find((p) => p.id === cart[i].id);
   if (
     d > 0 &&
@@ -31,7 +40,7 @@ function cash() {
   payMode = "mixed";
   mixedAuto = true;
   document.querySelector("#main").innerHTML =
-    `<div class="cash-switch"><button onclick="showCashPanel(false)">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><input class="guest-name-field" id="guest" aria-label="Ім’я гостя" maxlength="100" placeholder="Гість №1"><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box ${alternativeCheckout() ? "alternative-checkout" : ""}">${alternativeCheckout() ? checkoutButtons() : ""}<div class="pay-fields"><label>Готівкою, грн<input data-money id="received" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('cash')"></label><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span>${alternativeCheckout() ? "Сума" : "Внесено разом"}</span><b id="paidSum">0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><button id="send" ${alternativeCheckout() ? "hidden" : ""} class="primary" onclick="send()">Відправити замовлення</button><section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div><button id="cardPaymentMore" hidden onclick="loadCardPayments(false)">Показати ще</button></section></section></div>`;
+    `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><input class="guest-name-field" id="guest" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><button type="button" id="numberGuest" aria-label="Додати номер до замовлення" aria-pressed="false" onclick="toggleGuestNumber()">№</button></div><p id="paidCheckoutNotice" role="status" hidden></p><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box ${alternativeCheckout() ? "alternative-checkout" : ""}">${alternativeCheckout() ? checkoutButtons() : ""}<div class="pay-fields"><label>Готівкою, грн<input data-money id="received" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('cash')"></label><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span>${alternativeCheckout() ? "Сума" : "Внесено разом"}</span><b id="paidSum">0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><button id="send" ${alternativeCheckout() ? "hidden" : ""} class="primary" onclick="send()">Відправити замовлення</button><section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div><button id="cardPaymentMore" hidden onclick="loadCardPayments(false)">Показати ще</button></section></section></div>`;
   updateGuestHint();
   categoryFilter = "";
   menuPage = 0;
@@ -42,6 +51,7 @@ function cash() {
   showCashPanel(false, true);
   highlightPay();
   loadCardPayments();
+  renderPaidCheckout();
 }
 
 async function toggleItemNote(i) {
@@ -110,7 +120,7 @@ function drawCartContent() {
     ? cart
         .map(
           (p, i) =>
-            `<div class="cart-compact" data-cart-key="${p._uiKey || (p._uiKey = "cart-" + ++cartMotionSerial)}" data-edit-price="${i}" tabindex="0" aria-label="Змінити ціну позиції" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();editOrderPrice(${i})}"><div class="cart-compact-main"><b class="cart-name">${esc(p.name)}${p.customPrice ? `<small class="custom-price-label">${p.discounted ? "Знижка" : "Змінена ціна"}</small>` : ""}</b><button class="note-icon ${p.note ? "has-note" : ""}" aria-label="Коментар до ${esc(p.name)}" onclick="toggleItemNote(${i})">✎</button><button class="qty-button ${p.qty === 1 ? "delete-one" : ""}" aria-label="${p.qty === 1 ? "Видалити позицію" : "Зменшити кількість"}" onclick="step(${i},-1)">${p.qty === 1 ? "×" : "−"}</button><button class="qty-button" aria-label="Збільшити кількість" onclick="step(${i},1)">+</button><span class="cart-qty">${p.qty}</span><strong>${money(giftOrder ? 0 : p.price * p.qty)}</strong></div>${p.showNote ? `<input id="itemNote${i}" class="item-note" maxlength="300" placeholder="Коментар до цієї позиції" value="${esc(p.note)}" oninput="cart[${i}].note=this.value">` : p.note ? `<small class="saved-note">${esc(p.note)}</small>` : ""}</div>`,
+            `<div class="cart-compact" data-cart-key="${p._uiKey || (p._uiKey = "cart-" + ++cartMotionSerial)}" data-edit-price="${i}" tabindex="0" aria-label="Змінити ціну позиції" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();editOrderPrice(${i})}"><div class="cart-compact-main"><b class="cart-name">${esc(p.name)}${p.customPrice ? `<small class="custom-price-label">${p.discounted ? "Знижка " + money((p.discountOriginalPrice - p.price) * p.qty) : "Змінена ціна"}</small>` : ""}</b><button class="note-icon ${p.note ? "has-note" : ""}" aria-label="Коментар до ${esc(p.name)}" onclick="toggleItemNote(${i})">✎</button><button class="qty-button ${p.qty === 1 ? "delete-one" : ""}" aria-label="${p.qty === 1 ? "Видалити позицію" : "Зменшити кількість"}" onclick="step(${i},-1)">${p.qty === 1 ? "×" : "−"}</button><button class="qty-button" aria-label="Збільшити кількість" onclick="step(${i},1)">+</button><span class="cart-qty">${p.qty}</span><strong>${money(giftOrder ? 0 : p.price * p.qty)}</strong></div>${p.showNote ? `<input id="itemNote${i}" class="item-note" maxlength="300" placeholder="Коментар до цієї позиції" value="${esc(p.note)}" oninput="cart[${i}].note=this.value">` : p.note ? `<small class="saved-note">${esc(p.note)}</small>` : ""}</div>`,
         )
         .join("")
     : '<p class="empty-cart">Оберіть товари з меню</p>';
@@ -149,26 +159,90 @@ function drawCartContent() {
 function updateGuestHint() {
   const field = document.querySelector("#guest");
   if (!field) return;
-  const required =
-    locationInfo(activeLocation || "cash")?.guest_name_required === true;
-  field.required = required;
-  field.placeholder = required
+  const location = activeLocation || "cash";
+  const cashier = locationInfo(location);
+  const number =
+    data.next_guest_numbers?.[location] ??
+    (location === "cash" ? data.next_guest_number || 1 : 1);
+  field.required = cashier?.guest_name_required === true;
+  field.placeholder = field.required
     ? "Ім’я гостя — обов’язково"
-    : "Гість №" +
-      (data.next_guest_numbers?.[activeLocation || "cash"] ??
-        ((activeLocation || "cash") === "cash"
-          ? data.next_guest_number || 1
-          : 1));
-  field.setAttribute(
-    "aria-label",
-    required
-      ? "Ім’я гостя — обов’язково"
-      : field.placeholder + ". Можна ввести ім’я",
-  );
+    : "Ім’я гостя";
+  field.setAttribute("aria-label", field.placeholder);
+  const button = document.querySelector("#numberGuest");
+  button.setAttribute("aria-pressed", String(numberGuest));
+  button.textContent = numberGuest
+    ? "№" + (paidCheckout ? (paidCheckout.number ?? "") : number)
+    : "№";
+  button.title =
+    "Наступний номер: " + (cashier?.guest_prefix ?? "Гість №") + number;
+}
+
+function toggleGuestNumber() {
+  if (busy || paidCheckout) return;
+  numberGuest = !numberGuest;
+  updateGuestHint();
+}
+
+function slowCheckout() {
+  return localStorage.getItem("minicafe-slow-checkout") === "true";
+}
+
+function setSlowCheckout(enabled) {
+  localStorage.setItem("minicafe-slow-checkout", String(enabled));
+}
+
+function renderPaidCheckout() {
+  const notice = document.querySelector("#paidCheckoutNotice");
+  if (!notice) return;
+  notice.hidden = !paidCheckout;
+  notice.textContent = paidCheckout
+    ? "Оплачено · Замовлення №" + paidCheckout.id
+    : "";
+  document
+    .querySelectorAll(
+      ".cash-guest-row, #cart, [data-gift-hold], .payment-box, #send",
+    )
+    .forEach((element) => (element.inert = cashOrderLocked()));
+  const next = document.querySelector("#nextCashOrder");
+  if (next) next.disabled = !paidCheckout;
+}
+
+function beginNextCashOrder() {
+  if (busy || !paidCheckout) return;
+  resetCashOrder();
+  drawCategories();
+  renderPaidCheckout();
+}
+
+function returnToCashMenu() {
+  if (busy) return;
+  if (innerWidth <= 999) beginNextCashOrder();
+  showCashPanel(false);
+}
+
+function resetCashOrder() {
+  cashLocationDrafts.delete(renderedCashLocation);
+  cart = [];
+  giftOrder = false;
+  numberGuest = false;
+  paidCheckout = null;
+  chosenProducts.clear();
+  draft = window.crypto?.randomUUID
+    ? window.crypto.randomUUID()
+    : String(Date.now()) + "-" + Math.random().toString(36).slice(2);
+  if (view !== "cash") return;
+  payMode = "mixed";
+  mixedAuto = true;
+  document.querySelector("#guest").value = "";
+  document.querySelector("#received").value = "";
+  document.querySelector("#cardPaid").value = "0.00";
+  updateGuestHint();
+  drawCart();
 }
 
 async function send(method) {
-  if (busy) return;
+  if (busy || paidCheckout) return;
   if (!cart.length) return toast("Додайте товари до замовлення");
   updateGuestHint();
   const guestField = document.querySelector("#guest");
@@ -201,15 +275,23 @@ async function send(method) {
     return;
   }
   const sentLocation = activeLocation;
+  const slow = slowCheckout();
+  captureLocationDraft();
+  const savedDraft = cashLocationDrafts.get(sentLocation);
   let guest = document.querySelector("#guest").value,
     comment = "";
   busy = true;
   document.querySelector("#send").disabled = true;
+  if (slow) {
+    slowPaymentLocation = sentLocation;
+    renderPaidCheckout();
+  }
   try {
     let r = await post("order", {
       request: draft,
       ...(activeLocation ? { location_id: activeLocation } : {}),
       guest,
+      number_guest: numberGuest,
       comment,
       cash_given: payment.cash,
       card_amount: payment.card,
@@ -221,51 +303,59 @@ async function send(method) {
         note: p.note || "",
       })),
     });
-    cashLocationDrafts.delete(sentLocation);
-    if (renderedCashLocation !== sentLocation) {
-      toast("Замовлення №" + r.id + " збережено");
-      return;
-    }
-    if (view === "cash") {
-      if (categoryFilter) {
-        categoryFilter = "";
-        drawCategories();
-        tiles("");
+    if (slow) {
+      const receipt = { id: r.id, payment, number: r.guest_number };
+      cashLocationDrafts.set(sentLocation, {
+        ...savedDraft,
+        paidCheckout: receipt,
+      });
+      if (renderedCashLocation === sentLocation) {
+        paidCheckout = receipt;
+        if (view === "cash") {
+          drawCategories();
+          updateGuestHint();
+          changeDue();
+          renderPaidCheckout();
+        }
       }
-      await showCashPanel(false);
-    }
-    cart = [];
-    giftOrder = false;
-    chosenProducts.clear();
-    draft = window.crypto?.randomUUID
-      ? window.crypto.randomUUID()
-      : String(Date.now()) + "-" + Math.random().toString(36).slice(2);
-    if (view === "cash") {
-      payMode = "mixed";
-      mixedAuto = true;
-      document.querySelector("#guest").value = "";
-      document.querySelector("#received").value = "";
-      document.querySelector("#cardPaid").value = "0.00";
-      drawCart();
+    } else {
+      cashLocationDrafts.delete(sentLocation);
+      if (renderedCashLocation === sentLocation) {
+        if (view === "cash") {
+          if (categoryFilter) {
+            categoryFilter = "";
+            drawCategories();
+            tiles("");
+          }
+          await showCashPanel(false);
+        }
+        if (renderedCashLocation === sentLocation) resetCashOrder();
+      }
     }
     toast("Замовлення №" + r.id + " збережено");
   } catch (e) {
     toast(e.message);
-    if (e.missing !== undefined) {
+    if (
+      e.missing !== undefined &&
+      view === "cash" &&
+      renderedCashLocation === sentLocation
+    ) {
       document.querySelector("#change").textContent =
         e.missing > 0 ? "Не вистачає: " + money(e.missing) : e.message;
       document.querySelector("#change").classList.add("payment-error");
       document.querySelector(".payment-box").classList.add("payment-blocked");
     }
   } finally {
+    slowPaymentLocation = null;
     busy = false;
     let button = document.querySelector("#send");
     if (button) button.disabled = false;
+    if (view === "cash") renderPaidCheckout();
   }
 }
 
 function editOrderPrice(index) {
-  if (!cart[index]) return;
+  if (paidCheckout || !cart[index]) return;
   closeOrderDialog(true);
   let p = cart[index],
     box = document.createElement("div");
@@ -286,6 +376,7 @@ function editOrderPrice(index) {
     p.price = price;
     p.customPrice = true;
     delete p.discounted;
+    delete p.discountOriginalPrice;
     closeOrderDialog();
     drawCart();
   };
@@ -313,23 +404,30 @@ function menuCategories() {
 function drawCategories() {
   let host = document.querySelector("#categories"),
     categories = ["", ...menuCategories()],
-    signature = JSON.stringify(categories);
+    nextOrder = slowCheckout() || !!paidCheckout,
+    signature = JSON.stringify([nextOrder, categories]);
   if (categoryFilter && !categories.includes(categoryFilter))
     categoryFilter = "";
   if (host.dataset.signature !== signature) {
-    host.innerHTML = categories
-      .map(
-        (c, i) =>
-          `<button data-category="${esc(c)}" onclick="filterCategory(${i})">${esc(c || "Усе")}</button>`,
-      )
-      .join("");
+    host.innerHTML =
+      (nextOrder
+        ? '<button type="button" id="nextCashOrder" class="primary" onclick="beginNextCashOrder()">Нове замовлення</button>'
+        : "") +
+      categories
+        .map(
+          (c, i) =>
+            `<button data-category="${esc(c)}" onclick="filterCategory(${i})">${esc(c || "Усе")}</button>`,
+        )
+        .join("");
     host.dataset.signature = signature;
   }
   host
-    .querySelectorAll("button")
+    .querySelectorAll("[data-category]")
     .forEach((b) =>
       b.classList.toggle("active", b.dataset.category === categoryFilter),
     );
+  const next = host.querySelector("#nextCashOrder");
+  if (next) next.disabled = !paidCheckout;
 }
 
 function filterCategory(i) {
@@ -410,6 +508,7 @@ function updateProductCards() {
 }
 
 function add(id, discounted = false) {
+  if (cashOrderLocked()) return;
   let p = data.products.find((x) => x.id === id);
   if (!p || !p.active || productUnavailable(p))
     return toast("Ця позиція закінчилась");
@@ -421,14 +520,16 @@ function add(id, discounted = false) {
     return toast("Недостатній залишок");
   productFeedback(id);
   chosenProducts.add(id);
-  const price = discounted ? discountedCheckoutPrice(p.price) : p.price;
+  const price = discounted ? discountedCheckoutPrice(p.price, p) : p.price;
   const existing = cart.find(
     (item) =>
       item.id === id &&
       !item.note &&
       item.qty < 99 &&
       (discounted
-        ? item.discounted && item.price === price
+        ? item.discounted &&
+          item.price === price &&
+          item.discountOriginalPrice === p.price
         : !item.customPrice),
   );
   if (existing) existing.qty++;
@@ -437,7 +538,14 @@ function add(id, discounted = false) {
       ...p,
       qty: 1,
       note: "",
-      ...(discounted ? { price, customPrice: true, discounted: true } : {}),
+      ...(discounted
+        ? {
+            price,
+            customPrice: true,
+            discounted: true,
+            discountOriginalPrice: p.price,
+          }
+        : {}),
     });
   drawCart();
   updateProductCards();
@@ -458,22 +566,23 @@ function saveCheckoutDiscount(form) {
   toast("Знижку збережено");
 }
 
-function discountedCheckoutPrice(price) {
+function discountedCheckoutPrice(price, product) {
   const step = 500;
   const rounded = Math.ceil(
-    (price * (100 - checkoutDiscount())) / (100 * step),
+    (price * (100 - productCheckoutDiscount(product))) / (100 * step),
   );
   return Math.min(price, rounded * step);
 }
 
 function discountProduct(id) {
-  if (busy) return;
+  if (busy || paidCheckout) return;
   const item = cart.find((entry) => entry.id === id && !entry.customPrice);
   if (!item) return add(id, true);
   const discounted = {
     ...item,
     qty: 1,
-    price: discountedCheckoutPrice(item.price),
+    price: discountedCheckoutPrice(item.price, item),
+    discountOriginalPrice: item.price,
     customPrice: true,
     discounted: true,
   };

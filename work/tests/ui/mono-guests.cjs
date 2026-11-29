@@ -69,12 +69,12 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await page.waitForFunction(() => hasServerState);
       assert.equal(
         await page.locator("#guest").getAttribute("placeholder"),
-        "Гість №1",
+        "Ім’я гостя",
       );
       assert.equal(await page.locator("#guest").inputValue(), "");
       const product = fixture.products.find((p) => p.active),
         pid = product.id;
-      async function sale(guest, expected) {
+      async function sale(guest, expected, numbered = false) {
         await page.evaluate(
           ({ pid, guest }) => {
             add(pid);
@@ -82,6 +82,11 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { pid, guest },
         );
+        if (numbered) {
+          if (await page.locator("#cartTab").isVisible())
+            await page.locator("#cartTab").click();
+          await page.locator("#numberGuest").click();
+        }
         await page.evaluate(() => send("card"));
         await page.waitForFunction(() => cart.length === 0 && !busy);
         const backup = await (
@@ -89,13 +94,15 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         ).json();
         assert.equal(backup.orders.at(-1).guest, expected);
       }
-      await sale("", "Гість №1");
+      await sale("", "Гість");
+      assert.equal(await page.evaluate(() => data.next_guest_number), 1);
+      await sale("", "Гість №1", true);
       await sale("Олена", "Олена");
       assert.equal(
-        await page.locator("#guest").getAttribute("placeholder"),
-        "Гість №2",
+        await page.locator("#numberGuest").getAttribute("title"),
+        "Наступний номер: Гість №2",
       );
-      await sale("", "Гість №2");
+      await sale("", "Гість №2", true);
       await page.evaluate(() => {
         change("locations");
         locationsPage("cash");
