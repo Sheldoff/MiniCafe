@@ -27,10 +27,13 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
     });
     await p.waitForTimeout(350);
     await tile.dispatchEvent("pointerup", { pointerType: "mouse", button: 0 });
-    assert.equal(await p.evaluate(() => cart.length), 0);
-    assert(await tile.locator(".selected-count").isHidden());
-    await p.waitForTimeout(1550);
-    await tile.tap();
+    assert.deepEqual(
+      await p.evaluate(() =>
+        cart.map(({ qty, discounted }) => [qty, discounted]),
+      ),
+      [[1, true]],
+    );
+    assert.equal(await tile.locator(".selected-count").textContent(), "1");
     await p.locator("#cartTab").tap();
     await p.waitForTimeout(240);
     await p.locator('[data-edit-price="0"]').dispatchEvent("pointerdown", {
