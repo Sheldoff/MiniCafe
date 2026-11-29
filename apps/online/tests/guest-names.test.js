@@ -29,6 +29,22 @@ const initial = () => ({
   calculator_expenses: [],
   locations: [],
 });
+
+test("explicit guest numbering consumes a number only for a saved, opted-in order", () => {
+  let d = initial();
+  d = write(d, "order", { ...sale("plain"), number_guest: false });
+  assert.equal(d.orders.at(-1).guest, "Гість");
+  assert.equal(d.next_guest_number ?? 1, 1);
+  assert.throws(() =>
+    write(d, "order", { ...sale("unpaid"), number_guest: true, card_amount: 0 }),
+  );
+  d = write(d, "order", { ...sale("named", "Іван"), number_guest: true });
+  assert.equal(d.orders.at(-1).guest, "Іван · №1");
+  d = write(d, "order", { ...sale("named", "Іван"), number_guest: true });
+  assert.equal(d.next_guest_number, 2);
+  d = write(d, "order", { ...sale("next"), number_guest: true });
+  assert.equal(d.orders.at(-1).guest, "Гість №2");
+});
 const sale = (request, guest = "") => ({
   request,
   guest,

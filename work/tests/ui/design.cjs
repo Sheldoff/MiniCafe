@@ -66,16 +66,7 @@ function contrast(fg, bg) {
       assert.ok(
         await p
           .locator("#main button")
-          .evaluateAll((bs) =>
-            bs.every(
-              (b) =>
-                !!b.closest("#settingsExtras, .checkout-discount-settings"),
-            ),
-          ),
-      );
-      assert.equal(
-        await p.locator(".checkout-discount-settings button").count(),
-        1,
+          .evaluateAll((bs) => bs.every((b) => !!b.closest("#settingsExtras"))),
       );
       for (const mode of ["light", "dark"]) {
         for (const hex of [

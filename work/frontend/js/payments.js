@@ -34,7 +34,7 @@ function changeDueContent() {
   if (!out) return;
   out.classList.remove("payment-error", "change-positive");
   document.querySelector(".payment-box").classList.remove("payment-blocked");
-  let p = paymentValue();
+  let p = paidCheckout?.payment || paymentValue();
   document.querySelector("#paidSum").textContent = money(
     (p.cash ?? 0) + (p.card ?? 0),
   );
@@ -42,18 +42,12 @@ function changeDueContent() {
     out.textContent = "До сплати: —";
     return;
   }
-  if (alternativeCheckout()) {
-    let change = Math.max(0, (p.cash ?? 0) - p.total);
-    out.textContent = "Решта: " + money(change);
-    if (change) out.classList.add("change-positive");
-    return;
-  }
   if (p.cash === null || p.card === null) {
     out.textContent = "Введіть коректну суму оплати";
     out.classList.add("payment-error");
     return;
   }
-  let diff = p.cash + p.card - p.total;
+  let diff = cart.length ? p.cash + p.card - p.total : 0;
   out.textContent =
     diff < 0 ? "Не вистачає: " + money(-diff) : "Решта: " + money(diff);
   if (diff < 0) out.classList.add("payment-error");
@@ -175,7 +169,7 @@ function checkoutButtons() {
   return `<div class="checkout-denominations">${[10, 5, 50, 100, 500]
     .map(
       (amount) =>
-        `<button type="button" data-checkout-amount="${amount * 100}" onpointerdown="startCheckoutHold(event, this)" onpointermove="moveCheckoutHold(event, this)" onpointerup="cancelCheckoutHold(this)" onpointerleave="cancelCheckoutHold(this)" onpointercancel="cancelCheckoutHold(this)" oncontextmenu="event.preventDefault()" onclick="addCheckoutAmount(event, this)">${amount}</button>`,
+        `<div class="checkout-denomination"><button type="button" data-checkout-amount="${amount * 100}" onpointerdown="startCheckoutHold(event, this)" onpointermove="moveCheckoutHold(event, this)" onpointerup="cancelCheckoutHold(this)" onpointerleave="cancelCheckoutHold(this)" onpointercancel="cancelCheckoutHold(this)" oncontextmenu="event.preventDefault()" onclick="addCheckoutAmount(event, this)">${amount}</button><button type="button" class="checkout-minus" aria-label="Відняти ${amount} грн" onclick="updateCheckoutAmount(-${amount * 100})"><span aria-hidden="true">−</span></button></div>`,
     )
     .join(
       "",
@@ -183,7 +177,7 @@ function checkoutButtons() {
 }
 
 function updateCheckoutAmount(delta) {
-  if (busy || !cart.length || giftOrder) return;
+  if (busy || paidCheckout || giftOrder) return;
   const field = document.querySelector("#received");
   const amount = Math.max(0, (moneyCents(field) ?? 0) + delta);
   field.value = (amount / 100).toFixed(2);

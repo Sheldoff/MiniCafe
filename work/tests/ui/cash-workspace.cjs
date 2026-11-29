@@ -140,6 +140,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { id, guest, pid: product.id },
         );
+        if (!guest) await page.locator("#numberGuest").click();
         await page.evaluate(() => send("card"));
         await page.waitForFunction(() => !busy && cart.length === 0);
       };
@@ -153,8 +154,8 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         ["Гість №1", "низ 1", "Олена", "низ 2"],
       );
       assert.equal(
-        await page.locator("#guest").getAttribute("placeholder"),
-        "Гість №3",
+        await page.locator("#numberGuest").getAttribute("title"),
+        "Наступний номер: низ 3",
       );
       await page.evaluate(() => loadCardPayments());
       assert.equal(await page.locator(".card-payment-row").count(), 3);

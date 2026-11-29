@@ -1312,7 +1312,7 @@ textarea {
   user-select: none;
   touch-action: manipulation;
 }
-.checkout-denominations button:nth-child(n + 3) {
+.checkout-denomination:nth-child(n + 3) {
   grid-column: 1 / -1;
 }
 .checkout-methods {
@@ -1332,8 +1332,6 @@ textarea {
   justify-content: center;
   flex-wrap: wrap;
   gap: 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
   margin: 0 !important;
   min-height: 44px;
   padding: 8px;
@@ -1378,4 +1376,71 @@ textarea {
   width: auto;
   margin: 0;
   accent-color: var(--accent);
+}
+
+.checkout-denomination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 6px;
+}
+
+.checkout-minus {
+  font-size: 20px;
+}
+
+.cash-guest-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.cash-guest-row #guest {
+  flex: 1;
+  min-width: 0;
+}
+
+.cash-guest-row button[aria-pressed="true"],
+#categories #nextCashOrder {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+#paidCheckoutNotice {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.slow-checkout-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.slow-checkout-option input {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+.category-discount-list {
+  padding: 0;
+  list-style: none;
+}
+
+.category-discount-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.category-discount-list li span {
+  margin-inline-end: auto;
+}
+
+@media (max-width: 999px) {
+  #nextCashOrder {
+    display: none;
+  }
 }

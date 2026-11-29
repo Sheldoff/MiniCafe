@@ -1715,15 +1715,23 @@ public final class CafeStore {
       String guest = shortText(d.optString("guest", ""), 100).trim();
       if (guest.isEmpty() && location(work.optJSONArray("locations"), d.optString("location_id", "cash")).optBoolean("guest_name_required"))
         throw new IllegalArgumentException("Вкажіть ім’я гостя");
-      if (guest.isEmpty()) {
+      if (d.has("number_guest") && !(d.get("number_guest") instanceof Boolean))
+        throw new IllegalArgumentException("Некоректне налаштування номера гостя");
+      long guestNumber = 0;
+      if (d.optBoolean("number_guest", guest.isEmpty())) {
         String cashId=d.optString("location_id","cash");
         JSONObject counters=work.optJSONObject("next_guest_numbers");if(counters==null)counters=new JSONObject();
         long number = counters.optLong(cashId,"cash".equals(cashId)?work.optLong("next_guest_number",1):1);
         if (number < 1 || number > 1000000000) throw new IllegalArgumentException("Некоректний номер гостя");
-        guest = location(work.optJSONArray("locations"),cashId).optString("guest_prefix","Гість №") + number;
+        guestNumber = number;
+        String suffix = " · №" + number;
+        guest = guest.isEmpty()
+            ? location(work.optJSONArray("locations"), cashId).optString("guest_prefix", "Гість №") + number
+            : shortText(guest, 100 - suffix.length()) + suffix;
         counters.put(cashId,number+1);work.put("next_guest_numbers",counters);
         if("cash".equals(cashId))work.put("next_guest_number", number + 1);
       }
+      if (guest.isEmpty()) guest = "Гість";
       int sid = work.optInt("active_session", 0);
       if (sid == 0) {
         sid = createSession(work, "");
@@ -1750,6 +1758,7 @@ public final class CafeStore {
               .put("events", new JSONArray()));
       routeOrder(orders.getJSONObject(orders.length() - 1), d, work.optJSONArray("locations"));
       result = new JSONObject().put("id", oid);
+      if (d.optBoolean("number_guest")) result.put("guest_number", guestNumber);
     } else if (path.equals("/api/issue")) {
       JSONObject o = find(orders, d.getInt("id"));
       String route = d.getString("route");

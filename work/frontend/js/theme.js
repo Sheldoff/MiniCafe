@@ -94,7 +94,9 @@ function appearancePage() {
         ([mode, label, checked]) =>
           `<label><input type="radio" name="checkout-mode" value="${mode}" ${checked ? "checked" : ""} onchange="setCheckoutMode(this.value)"><span>${label}</span></label>`,
       )
-      .join("")}</div></fieldset></section>`;
+      .join(
+        "",
+      )}</div><label class="slow-checkout-option"><input type="checkbox" ${slowCheckout() ? "checked" : ""} onchange="setSlowCheckout(this.checked)"> Повільний режим</label></fieldset>${discountSettingsMarkup()}</section>`;
 }
 
 function clearThemeColorMotion() {
@@ -114,4 +116,79 @@ function clearThemeColorMotion() {
     overlay.feedbackAnimation?.cancel();
     overlay.style.opacity = "0";
   });
+}
+
+function checkoutCategoryDiscounts() {
+  try {
+    return new Map(
+      JSON.parse(localStorage.getItem("minicafe-category-discounts") || "[]"),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+function productCheckoutDiscount(product) {
+  const discounts = checkoutCategoryDiscounts();
+  for (const category of [
+    product?.category,
+    product?.route === "bar" ? "Напої" : "Їжа",
+  ]) {
+    if (!product || !discounts.has(category)) continue;
+    const percent = discounts.get(category);
+    if (Number.isInteger(percent) && percent >= 1 && percent <= 100)
+      return percent;
+  }
+  return checkoutDiscount();
+}
+
+function discountSettingsMarkup() {
+  const discounts = checkoutCategoryDiscounts();
+  const categories = new Set([
+    "Напої",
+    "Їжа",
+    ...(data.products || []).map((item) => item.category),
+    ...discounts.keys(),
+  ]);
+  return `<section class="checkout-discount-settings"><h2>Знижки в касі</h2><form onsubmit="event.preventDefault();saveCheckoutDiscount(this)"><label for="checkoutDiscount">Загальна знижка, %</label><div class="checkout-discount-fields"><input id="checkoutDiscount" name="discount" type="number" inputmode="numeric" required min="1" max="100" step="1" value="${checkoutDiscount()}"><button type="submit">Зберегти загальну</button></div></form><p class="muted">Ціна після знижки округлюється вгору до 5 грн. Знижка категорії має пріоритет над загальною.</p><form id="categoryDiscountForm" onsubmit="event.preventDefault();setCategoryDiscount(this)"><label for="checkoutDiscountCategory">Категорія</label><select id="checkoutDiscountCategory" name="category">${[
+    ...categories,
+  ]
+    .filter(Boolean)
+    .map((name) => `<option value="${esc(name)}">${esc(name)}</option>`)
+    .join(
+      "",
+    )}</select><label for="checkoutCategoryPercent">Знижка категорії, %</label><div class="checkout-discount-fields"><input id="checkoutCategoryPercent" name="percent" type="number" inputmode="numeric" required min="1" max="100" step="1"><button type="submit">Зберегти для категорії</button></div></form><ul id="categoryDiscountList" class="category-discount-list">${[...discounts].map(([name, percent]) => `<li><span>${esc(name)} · ${esc(percent)}%</span><button type="button" data-discount-category="${esc(name)}" onclick="editCategoryDiscount(this.dataset.discountCategory)">Редагувати</button><button type="button" data-discount-category="${esc(name)}" onclick="deleteCategoryDiscount(this.dataset.discountCategory)">Видалити</button></li>`).join("")}</ul></section>`;
+}
+
+function setCategoryDiscount(form) {
+  const discounts = checkoutCategoryDiscounts();
+  discounts.set(
+    form.elements.category.value,
+    Number(form.elements.percent.value),
+  );
+  saveCategoryDiscounts(discounts);
+}
+
+function editCategoryDiscount(category) {
+  const form = document.querySelector("#categoryDiscountForm");
+  form.elements.category.value = category;
+  form.elements.percent.value = checkoutCategoryDiscounts().get(category);
+  form.elements.percent.focus();
+}
+
+function deleteCategoryDiscount(category) {
+  const discounts = checkoutCategoryDiscounts();
+  discounts.delete(category);
+  saveCategoryDiscounts(discounts);
+}
+
+function saveCategoryDiscounts(discounts) {
+  localStorage.setItem(
+    "minicafe-category-discounts",
+    JSON.stringify([...discounts]),
+  );
+  const section = document.querySelector(".checkout-discount-settings");
+  const draft = section.querySelector("#checkoutDiscount").value;
+  section.outerHTML = discountSettingsMarkup();
+  document.querySelector("#checkoutDiscount").value = draft;
 }

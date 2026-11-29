@@ -300,7 +300,13 @@ export function mutate(d, path, input) {
         ?.guest_name_required
     )
       fail("Вкажіть ім’я гостя");
-    if (!guest) {
+    if (
+      input.number_guest !== undefined &&
+      typeof input.number_guest !== "boolean"
+    )
+      fail("Некоректне налаштування номера гостя");
+    let guestNumber;
+    if (input.number_guest ?? !guest) {
       d.next_guest_numbers ||= {};
       const number = integer(
         d.next_guest_numbers[cashId] ??
@@ -308,10 +314,15 @@ export function mutate(d, path, input) {
         1,
         1000000000,
       );
-      guest = (cashier?.guest_prefix ?? "Гість №") + number;
+      guestNumber = number;
+      const suffix = " · №" + number;
+      guest = guest
+        ? guest.slice(0, 100 - suffix.length) + suffix
+        : (cashier?.guest_prefix ?? "Гість №") + number;
       d.next_guest_numbers[cashId] = number + 1;
       if (cashId === "cash") d.next_guest_number = number + 1;
     }
+    if (!guest) guest = "Гість";
     const sid = d.active_session || session(d);
     orders.push({
       id,
@@ -333,7 +344,10 @@ export function mutate(d, path, input) {
       },
     });
     applyRouting(orders[orders.length - 1], input, d.locations || []);
-    result = { id };
+    result = {
+      id,
+      ...(input.number_guest ? { guest_number: guestNumber } : {}),
+    };
     ["orders", "products", "sessions", "expenses"].forEach((x) =>
       changed.add(x),
     );
