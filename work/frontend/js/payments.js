@@ -13,10 +13,14 @@ function highlightPay() {
     .forEach((b) => b.classList.toggle("selected", b.dataset.pay === payMode));
 }
 
-function paymentValue() {
+function paymentValue(method) {
   let cash = moneyCents(document.querySelector("#received")),
     card = moneyCents(document.querySelector("#cardPaid")),
     total = orderTotal();
+  if (alternativeCheckout()) {
+    card = method === "card" ? total : 0;
+    if (method === "card") cash = 0;
+  }
   return {
     cash,
     card,
@@ -34,8 +38,14 @@ function changeDueContent() {
   document.querySelector("#paidSum").textContent = money(
     (p.cash ?? 0) + (p.card ?? 0),
   );
-  if (!cart.length) {
+  if (!cart.length && !alternativeCheckout()) {
     out.textContent = "До сплати: —";
+    return;
+  }
+  if (alternativeCheckout()) {
+    let change = Math.max(0, (p.cash ?? 0) - p.total);
+    out.textContent = "Решта: " + money(change);
+    if (change) out.classList.add("change-positive");
     return;
   }
   if (p.cash === null || p.card === null) {
@@ -151,4 +161,67 @@ function initializeFields(root = document) {
     if (i.type !== "file") i.setAttribute("enterkeyhint", "done");
   });
   decorateMoneyFields(root);
+}
+
+function alternativeCheckout() {
+  return localStorage.getItem("minicafe-checkout") !== "classic";
+}
+
+function toggleCheckout() {
+  localStorage.setItem(
+    "minicafe-checkout",
+    alternativeCheckout() ? "classic" : "alternative",
+  );
+  appearancePage();
+}
+
+function checkoutButtons() {
+  return `<div class="checkout-denominations">${[10, 5, 50, 100, 500]
+    .map(
+      (amount) =>
+        `<button type="button" data-checkout-amount="${amount * 100}" onpointerdown="startCheckoutHold(event, this)" onpointermove="moveCheckoutHold(event, this)" onpointerup="cancelCheckoutHold(this)" onpointerleave="cancelCheckoutHold(this)" onpointercancel="cancelCheckoutHold(this)" oncontextmenu="event.preventDefault()" onclick="addCheckoutAmount(event, this)">${amount}</button>`,
+    )
+    .join(
+      "",
+    )}</div><div class="checkout-methods"><button type="button" class="primary" data-checkout-pay="cash" onclick="send('cash')">Готівка</button><button type="button" class="primary" onclick="send('card')">Карта</button></div>`;
+}
+
+function updateCheckoutAmount(delta) {
+  if (busy || !cart.length || giftOrder) return;
+  const field = document.querySelector("#received");
+  const amount = Math.max(0, (moneyCents(field) ?? 0) + delta);
+  field.value = (amount / 100).toFixed(2);
+  changeDue();
+}
+
+function startCheckoutHold(event, button) {
+  if (!event.isPrimary || event.button !== 0) return;
+  cancelCheckoutHold(button);
+  button.checkoutHeld = false;
+  button.checkoutStart = [event.clientX, event.clientY];
+  button.checkoutTimer = setTimeout(() => {
+    button.checkoutHeld = true;
+    updateCheckoutAmount(-Number(button.dataset.checkoutAmount));
+  }, 400);
+}
+
+function moveCheckoutHold(event, button) {
+  const start = button.checkoutStart;
+  if (
+    start &&
+    Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 10
+  ) {
+    cancelCheckoutHold(button);
+    button.checkoutHeld = true;
+  }
+}
+
+function cancelCheckoutHold(button) {
+  clearTimeout(button.checkoutTimer);
+  button.checkoutStart = null;
+}
+
+function addCheckoutAmount(event, button) {
+  if (event.detail === 0 || !button.checkoutHeld)
+    updateCheckoutAmount(Number(button.dataset.checkoutAmount));
 }

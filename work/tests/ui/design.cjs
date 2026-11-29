@@ -39,6 +39,9 @@ function contrast(fg, bg) {
       await p.addInitScript(() =>
         localStorage.setItem("minicafe-palette", "cafe"),
       );
+      await p.addInitScript(() =>
+        localStorage.setItem("minicafe-checkout", "classic"),
+      );
       await p.goto(
         url + (online ? "/admin#themes" : "/?key=" + key + "#themes"),
       );

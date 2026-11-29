@@ -45,6 +45,9 @@ async function rowStates(page, selector, reports, label) {
       errors = [],
       reports = [];
     p.on("pageerror", (e) => errors.push(e.message));
+    await p.addInitScript(() =>
+      localStorage.setItem("minicafe-checkout", "classic"),
+    );
     await p.goto(base + "/?key=" + key + "#cash");
     await p.locator('[data-product="1"]').waitFor();
     assert.equal(

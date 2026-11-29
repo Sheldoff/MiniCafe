@@ -38,6 +38,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         errors = [];
       p.on("pageerror", (e) => errors.push(e.message));
       p.on("dialog", (dialog) => dialog.accept());
+      await p.addInitScript(() =>
+        localStorage.setItem("minicafe-checkout", "classic"),
+      );
       await p.goto(
         url + (online ? "/admin#server" : "/?key=" + key + "#server"),
       );

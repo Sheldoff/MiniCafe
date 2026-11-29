@@ -140,7 +140,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { id, guest, pid: product.id },
         );
-        await page.evaluate(() => send());
+        await page.evaluate(() => send("card"));
         await page.waitForFunction(() => !busy && cart.length === 0);
       };
       await makeSale("");

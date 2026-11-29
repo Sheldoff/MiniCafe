@@ -19,6 +19,9 @@ const base = process.env.CAFE_CLOUD_TEST_URL || "http://127.0.0.1:8791";
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     try {
+      await p.addInitScript(() =>
+        localStorage.setItem("minicafe-checkout", "classic"),
+      );
       await p.goto(base);
       await p.locator(".brand").waitFor();
       await p.setExtraHTTPHeaders({

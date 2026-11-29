@@ -12,6 +12,9 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       }),
       errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
+    await p.addInitScript(() =>
+      localStorage.setItem("minicafe-checkout", "classic"),
+    );
     await p.goto(base + "/?key=" + key + "#cash");
     await p.locator('[data-product="1"]').waitFor();
     let tile = p.locator('[data-product="1"]');
