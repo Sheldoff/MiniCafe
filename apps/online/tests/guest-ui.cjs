@@ -85,6 +85,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
         await a.setExtraHTTPHeaders({
           Cookie: "__Host-minicafe_session=" + "1".repeat(64),
         });
+      await a.addInitScript(() =>
+        localStorage.setItem("minicafe-checkout", "classic"),
+      );
       await a.goto(base + (local ? "/?key=" + key : "/admin"));
       await a.locator("[data-guest-code]").waitFor();
       await a.locator("[data-guest-code]").click();

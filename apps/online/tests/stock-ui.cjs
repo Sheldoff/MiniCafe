@@ -45,6 +45,9 @@ const post = async (path, body) => {
           stock_estimated: false,
           active: true,
         });
+        await p.addInitScript(() =>
+          localStorage.setItem("minicafe-checkout", "classic"),
+        );
         await p.goto(base + "/admin");
         await p.locator(`[data-product="${product.id}"]`).waitFor();
         await p.locator(`[data-product="${product.id}"]`).press("Enter");

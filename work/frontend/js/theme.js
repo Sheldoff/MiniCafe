@@ -86,7 +86,7 @@ function appearancePage() {
       )
       .join(
         "",
-      )}</div><button type="button" onclick="toggleCafeTheme();appearancePage()">${document.documentElement.dataset.theme === "dark" ? "Увімкнути світлий вигляд" : "Увімкнути темний вигляд"}</button></section>`;
+      )}</div><button type="button" onclick="toggleCafeTheme();appearancePage()">${document.documentElement.dataset.theme === "dark" ? "Увімкнути світлий вигляд" : "Увімкнути темний вигляд"}</button><button type="button" aria-pressed="${alternativeCheckout()}" onclick="toggleCheckout()">Альтернативна каса</button></section>`;
 }
 
 function clearThemeColorMotion() {

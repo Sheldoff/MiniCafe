@@ -149,6 +149,7 @@ def main():
                 "mono-guests",
                 "cash-workspace",
                 "cashier",
+                "alternative-checkout",
                 "card-payments",
                 "settings-locations",
                 "design",
