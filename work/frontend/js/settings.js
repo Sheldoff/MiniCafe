@@ -229,6 +229,10 @@ function settingsExtras() {
     "beforeend",
     "<button onclick=\"change('appearance')\">Оформлення</button>",
   );
+  panel.insertAdjacentHTML(
+    "beforeend",
+    `<form class="checkout-discount-settings" onsubmit="event.preventDefault();saveCheckoutDiscount(this)"><h2>Знижка в касі</h2><label for="checkoutDiscount">Знижка за довгим натисканням, %</label><div class="checkout-discount-fields"><input id="checkoutDiscount" name="discount" type="number" inputmode="numeric" required min="1" max="100" step="1" value="${checkoutDiscount()}"><button type="submit">Зберегти</button></div><p class="muted">Утримання застосовує знижку до однієї одиниці. Ціну після знижки округлюємо вгору до 5 грн.</p></form>`,
+  );
   const button = actions.querySelector("#onlinePayToggle");
   if (button)
     button.textContent =

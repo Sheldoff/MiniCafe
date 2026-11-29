@@ -104,7 +104,15 @@ async function swipe(
       .locator("[data-product]")
       .first()
       .dispatchEvent("pointerup", { pointerType: "mouse", button: 0 });
-    assert.equal(await p.evaluate(() => cart[0].qty), 1);
+    assert.deepEqual(
+      await p.evaluate(() =>
+        cart.map(({ qty, discounted }) => [qty, !!discounted]),
+      ),
+      [
+        [1, false],
+        [1, true],
+      ],
+    );
     if (name === "Chrome") {
       const session = await p.context().newCDPSession(p);
       const rect = await p.locator("[data-product]").nth(1).boundingBox();
@@ -128,8 +136,8 @@ async function swipe(
       await p.waitForFunction(() => mobileCart);
       await p.waitForFunction(() => !document.querySelector(".cash-swiping"));
       assert.equal(
-        await p.evaluate(() => cart[0].qty),
-        1,
+        await p.evaluate(() => cart.reduce((sum, row) => sum + row.qty, 0)),
+        2,
         "real touch must not edit quantities",
       );
       await session.detach();

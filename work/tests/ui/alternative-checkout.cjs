@@ -39,7 +39,23 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       await page.waitForFunction(() => !busy && !cart.length);
       assert.equal(orderBodies[0].cash_given, 49000);
       assert.equal(orderBodies[0].card_amount, 0);
-      await addItem();
+      const product = page.locator('[data-product="1"]');
+      assert.equal(
+        await page.evaluate(() => discountedCheckoutPrice(3500)),
+        2000,
+      );
+      const regularPrice = await page.evaluate(
+        () => data.products.find((item) => item.id === 1).price,
+      );
+      await product.click({ delay: 400 });
+      assert.equal(
+        await page.evaluate(() => orderTotal()),
+        Math.ceil(regularPrice / 1000) * 500,
+      );
+      assert.equal(
+        await page.locator(".custom-price-label").textContent(),
+        "Знижка",
+      );
       await page.locator("#guest").fill("Карткова оплата");
       await amount(10000).click();
       const total = await page.evaluate(() => orderTotal());
@@ -47,14 +63,38 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       await page.waitForFunction(() => !busy && !cart.length);
       assert.equal(orderBodies[1].cash_given, 0);
       assert.equal(orderBodies[1].card_amount, total);
+      assert.equal(orderBodies[1].items[0].unit_price, total);
+
+      const cashBox = await page.locator(".checkout-methods").boundingBox();
+      const billsBox = await amount(50000).boundingBox();
+      assert(cashBox.y - billsBox.y - billsBox.height >= 12);
+      const paidBox = await page
+        .locator(".checkout-summary .paid-line")
+        .boundingBox();
+      const changeBox = await page.locator("#change").boundingBox();
+      assert(Math.abs(paidBox.width - changeBox.width) < 1);
+      assert(Math.abs(paidBox.height - changeBox.height) < 1);
       await page.evaluate(() => change("appearance"));
-      const toggle = page.getByRole("button", { name: "Альтернативна каса" });
-      assert.equal(await toggle.getAttribute("aria-pressed"), "true");
-      await toggle.click();
+      assert(
+        await page.getByRole("radio", { name: "Спрощена каса" }).isChecked(),
+      );
+      await page.getByRole("radio", { name: "Каса з введенням" }).check();
+      await page.evaluate(() => change("server"));
+      const discount = page.getByRole("spinbutton", { name: /Знижка/ });
+      assert.equal(await discount.inputValue(), "50");
+      await discount.fill("25");
+      await page.locator(".checkout-discount-settings button").click();
       await page.reload();
       await page.evaluate(() => change("cash"));
       await page.locator("#received").waitFor();
       assert.equal(await amount(1000).count(), 0);
+      await addItem();
+      await product.click({ delay: 400 });
+      assert.equal(await page.evaluate(() => cart[0].qty), 1);
+      assert.equal(
+        await page.evaluate(() => orderTotal()),
+        Math.ceil((regularPrice * 0.75) / 500) * 500,
+      );
     } finally {
       await browser.close();
     }

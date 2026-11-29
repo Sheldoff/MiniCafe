@@ -167,12 +167,8 @@ function alternativeCheckout() {
   return localStorage.getItem("minicafe-checkout") !== "classic";
 }
 
-function toggleCheckout() {
-  localStorage.setItem(
-    "minicafe-checkout",
-    alternativeCheckout() ? "classic" : "alternative",
-  );
-  appearancePage();
+function setCheckoutMode(mode) {
+  localStorage.setItem("minicafe-checkout", mode);
 }
 
 function checkoutButtons() {
