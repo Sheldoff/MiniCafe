@@ -140,7 +140,11 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { id, guest, pid: product.id },
         );
-        if (!guest) await page.locator("#numberGuest").click();
+        if (!guest) {
+          if (await page.locator("#cartTab").isVisible())
+            await page.locator("#cartTab").click();
+          await page.locator("#numberGuest").click();
+        }
         await page.evaluate(() => send("card"));
         await page.waitForFunction(() => !busy && cart.length === 0);
       };

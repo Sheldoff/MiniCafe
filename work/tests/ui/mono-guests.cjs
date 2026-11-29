@@ -82,7 +82,11 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { pid, guest },
         );
-        if (numbered) await page.locator("#numberGuest").click();
+        if (numbered) {
+          if (await page.locator("#cartTab").isVisible())
+            await page.locator("#cartTab").click();
+          await page.locator("#numberGuest").click();
+        }
         await page.evaluate(() => send("card"));
         await page.waitForFunction(() => cart.length === 0 && !busy);
         const backup = await (

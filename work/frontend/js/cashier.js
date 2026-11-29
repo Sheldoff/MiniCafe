@@ -16,6 +16,7 @@ function pageMenu(delta) {
 }
 
 function step(i, d) {
+  if (busy || paidCheckout) return;
   const p = data.products.find((p) => p.id === cart[i].id);
   if (
     d > 0 &&
@@ -197,7 +198,7 @@ function renderPaidCheckout() {
     .querySelectorAll(
       ".cash-guest-row, #cart, [data-gift-hold], .payment-box, #send",
     )
-    .forEach((element) => (element.inert = !!paidCheckout));
+    .forEach((element) => (element.inert = busy || !!paidCheckout));
   const next = document.querySelector("#nextCashOrder");
   if (next) next.disabled = !paidCheckout;
 }
@@ -276,6 +277,7 @@ async function send(method) {
     comment = "";
   busy = true;
   document.querySelector("#send").disabled = true;
+  if (slow) renderPaidCheckout();
   try {
     let r = await post("order", {
       request: draft,
@@ -339,6 +341,7 @@ async function send(method) {
     busy = false;
     let button = document.querySelector("#send");
     if (button) button.disabled = false;
+    if (view === "cash") renderPaidCheckout();
   }
 }
 
@@ -496,7 +499,7 @@ function updateProductCards() {
 }
 
 function add(id, discounted = false) {
-  if (paidCheckout) return;
+  if (busy || paidCheckout) return;
   let p = data.products.find((x) => x.id === id);
   if (!p || !p.active || productUnavailable(p))
     return toast("Ця позиція закінчилась");
