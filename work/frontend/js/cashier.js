@@ -1,5 +1,10 @@
 let numberGuest = false,
-  paidCheckout = null;
+  paidCheckout = null,
+  slowPaymentLocation = null;
+
+function cashOrderLocked() {
+  return !!paidCheckout || slowPaymentLocation === renderedCashLocation;
+}
 
 function productUnavailable(p) {
   return (
@@ -16,7 +21,7 @@ function pageMenu(delta) {
 }
 
 function step(i, d) {
-  if (busy || paidCheckout) return;
+  if (cashOrderLocked()) return;
   const p = data.products.find((p) => p.id === cart[i].id);
   if (
     d > 0 &&
@@ -198,7 +203,7 @@ function renderPaidCheckout() {
     .querySelectorAll(
       ".cash-guest-row, #cart, [data-gift-hold], .payment-box, #send",
     )
-    .forEach((element) => (element.inert = busy || !!paidCheckout));
+    .forEach((element) => (element.inert = cashOrderLocked()));
   const next = document.querySelector("#nextCashOrder");
   if (next) next.disabled = !paidCheckout;
 }
@@ -277,7 +282,10 @@ async function send(method) {
     comment = "";
   busy = true;
   document.querySelector("#send").disabled = true;
-  if (slow) renderPaidCheckout();
+  if (slow) {
+    slowPaymentLocation = sentLocation;
+    renderPaidCheckout();
+  }
   try {
     let r = await post("order", {
       request: draft,
@@ -338,6 +346,7 @@ async function send(method) {
       document.querySelector(".payment-box").classList.add("payment-blocked");
     }
   } finally {
+    slowPaymentLocation = null;
     busy = false;
     let button = document.querySelector("#send");
     if (button) button.disabled = false;
@@ -499,7 +508,7 @@ function updateProductCards() {
 }
 
 function add(id, discounted = false) {
-  if (busy || paidCheckout) return;
+  if (cashOrderLocked()) return;
   let p = data.products.find((x) => x.id === id);
   if (!p || !p.active || productUnavailable(p))
     return toast("Ця позиція закінчилась");
