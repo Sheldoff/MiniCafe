@@ -110,7 +110,7 @@ function drawCartContent() {
     ? cart
         .map(
           (p, i) =>
-            `<div class="cart-compact" data-cart-key="${p._uiKey || (p._uiKey = "cart-" + ++cartMotionSerial)}" data-edit-price="${i}" tabindex="0" aria-label="Змінити ціну позиції" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();editOrderPrice(${i})}"><div class="cart-compact-main"><b class="cart-name">${esc(p.name)}${p.customPrice ? '<small class="custom-price-label">Змінена ціна</small>' : ""}</b><button class="note-icon ${p.note ? "has-note" : ""}" aria-label="Коментар до ${esc(p.name)}" onclick="toggleItemNote(${i})">✎</button><button class="qty-button ${p.qty === 1 ? "delete-one" : ""}" aria-label="${p.qty === 1 ? "Видалити позицію" : "Зменшити кількість"}" onclick="step(${i},-1)">${p.qty === 1 ? "×" : "−"}</button><button class="qty-button" aria-label="Збільшити кількість" onclick="step(${i},1)">+</button><span class="cart-qty">${p.qty}</span><strong>${money(giftOrder ? 0 : p.price * p.qty)}</strong></div>${p.showNote ? `<input id="itemNote${i}" class="item-note" maxlength="300" placeholder="Коментар до цієї позиції" value="${esc(p.note)}" oninput="cart[${i}].note=this.value">` : p.note ? `<small class="saved-note">${esc(p.note)}</small>` : ""}</div>`,
+            `<div class="cart-compact" data-cart-key="${p._uiKey || (p._uiKey = "cart-" + ++cartMotionSerial)}" data-edit-price="${i}" tabindex="0" aria-label="Змінити ціну позиції" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();editOrderPrice(${i})}"><div class="cart-compact-main"><b class="cart-name">${esc(p.name)}${p.customPrice ? `<small class="custom-price-label">${p.discounted ? "Знижка" : "Змінена ціна"}</small>` : ""}</b><button class="note-icon ${p.note ? "has-note" : ""}" aria-label="Коментар до ${esc(p.name)}" onclick="toggleItemNote(${i})">✎</button><button class="qty-button ${p.qty === 1 ? "delete-one" : ""}" aria-label="${p.qty === 1 ? "Видалити позицію" : "Зменшити кількість"}" onclick="step(${i},-1)">${p.qty === 1 ? "×" : "−"}</button><button class="qty-button" aria-label="Збільшити кількість" onclick="step(${i},1)">+</button><span class="cart-qty">${p.qty}</span><strong>${money(giftOrder ? 0 : p.price * p.qty)}</strong></div>${p.showNote ? `<input id="itemNote${i}" class="item-note" maxlength="300" placeholder="Коментар до цієї позиції" value="${esc(p.note)}" oninput="cart[${i}].note=this.value">` : p.note ? `<small class="saved-note">${esc(p.note)}</small>` : ""}</div>`,
         )
         .join("")
     : '<p class="empty-cart">Оберіть товари з меню</p>';
@@ -285,6 +285,7 @@ function editOrderPrice(index) {
     }
     p.price = price;
     p.customPrice = true;
+    delete p.discounted;
     closeOrderDialog();
     drawCart();
   };
@@ -408,7 +409,7 @@ function updateProductCards() {
   });
 }
 
-function add(id) {
+function add(id, discounted = false) {
   let p = data.products.find((x) => x.id === id);
   if (!p || !p.active || productUnavailable(p))
     return toast("Ця позиція закінчилась");
@@ -418,33 +419,75 @@ function add(id) {
     countProduct(id) >= productCashStock(p)
   )
     return toast("Недостатній залишок");
-  productFeedback(id, "tap-feedback");
+  productFeedback(id);
   chosenProducts.add(id);
-  let existing = cart.find(
-    (x) => x.id === id && !x.note && !x.customPrice && x.qty < 99,
+  const price = discounted ? discountedCheckoutPrice(p.price) : p.price;
+  const existing = cart.find(
+    (item) =>
+      item.id === id &&
+      !item.note &&
+      item.qty < 99 &&
+      (discounted
+        ? item.discounted && item.price === price
+        : !item.customPrice),
   );
   if (existing) existing.qty++;
-  else cart.push({ ...p, qty: 1, note: "" });
+  else
+    cart.push({
+      ...p,
+      qty: 1,
+      note: "",
+      ...(discounted ? { price, customPrice: true, discounted: true } : {}),
+    });
   drawCart();
   updateProductCards();
 }
 
-function removeOne(id) {
-  let index = -1;
-  for (let i = cart.length - 1; i >= 0; i--)
-    if (cart[i].id === id) {
-      index = i;
-      break;
-    }
-  if (index < 0) return;
-  chosenProducts.add(id);
-  if (cart[index].qty > 1) cart[index].qty--;
-  else cart.splice(index, 1);
-  drawCart();
-  updateProductCards();
+function checkoutDiscount() {
+  const percent = Number(localStorage.getItem("minicafe-checkout-discount"));
+  return Number.isInteger(percent) && percent >= 1 && percent <= 100
+    ? percent
+    : 50;
 }
 
-function productFeedback(id, kind) {
+function saveCheckoutDiscount(form) {
+  localStorage.setItem(
+    "minicafe-checkout-discount",
+    form.elements.discount.value,
+  );
+  toast("Знижку збережено");
+}
+
+function discountedCheckoutPrice(price) {
+  const step = 500;
+  const rounded = Math.ceil(
+    (price * (100 - checkoutDiscount())) / (100 * step),
+  );
+  return Math.min(price, rounded * step);
+}
+
+function discountProduct(id) {
+  if (busy) return;
+  const item = cart.find((entry) => entry.id === id && !entry.customPrice);
+  if (!item) return add(id, true);
+  const discounted = {
+    ...item,
+    qty: 1,
+    price: discountedCheckoutPrice(item.price),
+    customPrice: true,
+    discounted: true,
+  };
+  if (item.qty === 1) Object.assign(item, discounted);
+  else {
+    item.qty--;
+    delete discounted._uiKey;
+    cart.splice(cart.indexOf(item) + 1, 0, discounted);
+  }
+  productFeedback(id);
+  drawCart();
+}
+
+function productFeedback(id) {
   let button = document.querySelector('[data-product="' + id + '"]');
   if (!button) return;
   let overlay = button.querySelector(".tile-feedback");
@@ -457,10 +500,7 @@ function productFeedback(id, kind) {
   let opacity = Number(getComputedStyle(overlay).opacity) || 0;
   overlay.feedbackAnimation?.cancel();
   overlay.style.opacity = String(opacity);
-  overlay.style.background =
-    kind === "remove-feedback"
-      ? "var(--feedback-remove, #d48a64)"
-      : "var(--feedback-add, #78aa5d)";
+  overlay.style.background = "var(--feedback-add, #78aa5d)";
   overlay.feedbackAnimation = overlay.animate(
     [{ opacity }, { opacity: 0.24, offset: 0.35 }, { opacity: 0 }],
     { duration: 750, easing: "cubic-bezier(.25,.1,.25,1)", fill: "forwards" },
@@ -491,9 +531,8 @@ function beginProductPress(target, x, y) {
     if (productPress !== press) return;
     press.long = true;
     lastLongPress = { id: press.id, until: Date.now() + 1500 };
-    removeOne(press.id);
+    discountProduct(press.id);
     target.classList.remove("is-pressed");
-    productFeedback(press.id, "remove-feedback");
   }, 300);
 }
 

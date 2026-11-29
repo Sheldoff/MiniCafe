@@ -180,10 +180,7 @@ function clearOrderHold() {
 
 function nativeProductHold(id) {
   lastLongPress = { id, until: Date.now() + 1600 };
-  removeOne(id);
-  let target = document.querySelector('[data-product="' + id + '"]');
-  target?.classList.add("remove-feedback");
-  setTimeout(() => target?.classList.remove("remove-feedback"), 250);
+  discountProduct(id);
 }
 
 async function availability(id) {
