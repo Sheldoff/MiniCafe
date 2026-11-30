@@ -40,7 +40,7 @@ function cash() {
   payMode = "mixed";
   mixedAuto = true;
   document.querySelector("#main").innerHTML =
-    `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><input class="guest-name-field" id="guest" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><button type="button" id="numberGuest" aria-label="Додати номер до замовлення" aria-pressed="false" onclick="toggleGuestNumber()">№</button></div><p id="paidCheckoutNotice" role="status" hidden></p><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box ${alternativeCheckout() ? "alternative-checkout" : ""}">${alternativeCheckout() ? checkoutButtons() : ""}<div class="pay-fields"><label>Готівкою, грн<input data-money id="received" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('cash')"></label><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span>${alternativeCheckout() ? "Сума" : "Внесено разом"}</span><b id="paidSum">0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><button id="send" ${alternativeCheckout() ? "hidden" : ""} class="primary" onclick="send()">Відправити замовлення</button><section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div><button id="cardPaymentMore" hidden onclick="loadCardPayments(false)">Показати ще</button></section></section></div>`;
+    `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><input class="guest-name-field" id="guest" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><button type="button" id="numberGuest" aria-label="Додати номер до замовлення" aria-pressed="false" onclick="toggleGuestNumber()">№</button></div><p id="paidCheckoutNotice" role="status" hidden></p><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box ${alternativeCheckout() ? "alternative-checkout" : ""}">${alternativeCheckout() ? checkoutButtons() : ""}<div class="pay-fields"><label>Готівкою, грн<input data-money id="received" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('cash')"></label><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span ${alternativeCheckout() ? "hidden" : ""}>Внесено разом</span><b id="paidSum" ${alternativeCheckout() ? 'aria-label="Внесена сума"' : ""}>0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><button id="send" ${alternativeCheckout() ? "hidden" : ""} class="primary" onclick="send()">Відправити замовлення</button><section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div><button id="cardPaymentMore" hidden onclick="loadCardPayments(false)">Показати ще</button></section></section></div>`;
   updateGuestHint();
   categoryFilter = "";
   menuPage = 0;
@@ -134,6 +134,7 @@ function drawCartContent() {
     .classList.toggle("gift-total", giftOrder);
   if (giftOrder) {
     document.querySelector("#received").value = "";
+    delete document.querySelector("#received").dataset.checkoutEntry;
     document.querySelector("#cardPaid").value = "0.00";
   }
   document.querySelector("#received").disabled = giftOrder;
@@ -236,6 +237,7 @@ function resetCashOrder() {
   mixedAuto = true;
   document.querySelector("#guest").value = "";
   document.querySelector("#received").value = "";
+  delete document.querySelector("#received").dataset.checkoutEntry;
   document.querySelector("#cardPaid").value = "0.00";
   updateGuestHint();
   drawCart();

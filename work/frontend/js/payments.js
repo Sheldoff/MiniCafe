@@ -166,21 +166,46 @@ function setCheckoutMode(mode) {
 }
 
 function checkoutButtons() {
-  return `<div class="checkout-denominations">${[10, 5, 50, 100, 500]
-    .map(
-      (amount) =>
-        `<div class="checkout-denomination"><button type="button" data-checkout-amount="${amount * 100}" onpointerdown="startCheckoutHold(event, this)" onpointermove="moveCheckoutHold(event, this)" onpointerup="cancelCheckoutHold(this)" onpointerleave="cancelCheckoutHold(this)" onpointercancel="cancelCheckoutHold(this)" oncontextmenu="event.preventDefault()" onclick="addCheckoutAmount(event, this)">${amount}</button><button type="button" class="checkout-minus" aria-label="Відняти ${amount} грн" onclick="updateCheckoutAmount(-${amount * 100})"><span aria-hidden="true">−</span></button></div>`,
-    )
-    .join(
-      "",
-    )}</div><div class="checkout-methods"><button type="button" class="primary" data-checkout-pay="cash" onclick="send('cash')">Готівка</button><button type="button" class="primary" onclick="send('card')">Карта</button></div>`;
+  const rows = [
+    [7, 8, 9, 500],
+    [4, 5, 6, 200],
+    [1, 2, 3, 100],
+    [0, "+", "C", 50],
+  ];
+  const keys = rows.flatMap((row) =>
+    row.map((key, column) =>
+      column === 3
+        ? `<button type="button" data-checkout-amount="${key * 100}" aria-label="Додати ${key} грн" onpointerdown="startCheckoutHold(event, this)" onpointermove="moveCheckoutHold(event, this)" onpointerup="cancelCheckoutHold(this)" onpointerleave="cancelCheckoutHold(this)" onpointercancel="cancelCheckoutHold(this)" oncontextmenu="event.preventDefault()" onclick="addCheckoutAmount(event, this)">${key}</button>`
+        : `<button type="button" data-checkout-key="${key}" ${key === "+" ? 'aria-label="Додати наступну суму"' : key === "C" ? 'aria-label="Очистити внесену суму"' : ""} onclick="checkoutKey(this.dataset.checkoutKey)">${key}</button>`,
+    ),
+  );
+  return `<div class="checkout-keypad" role="group" aria-label="Введення суми">${keys.join("")}</div><div class="checkout-methods"><button type="button" class="primary" data-checkout-pay="cash" onclick="send('cash')">Готівка</button><button type="button" class="primary" onclick="send('card')">Карта</button></div>`;
 }
 
-function updateCheckoutAmount(delta) {
+function checkoutKey(key) {
+  if (busy || paidCheckout || giftOrder) return;
+  const field = document.querySelector("#received");
+  if (key === "+") {
+    delete field.dataset.checkoutEntry;
+    return;
+  }
+  if (key === "C") {
+    updateCheckoutAmount(-(moneyCents(field) ?? 0));
+    return;
+  }
+  const entry = Number(field.dataset.checkoutEntry || 0);
+  const next = entry * 10 + Number(key) * 100;
+  updateCheckoutAmount(next - entry, next);
+}
+
+function updateCheckoutAmount(delta, entry = 0) {
   if (busy || paidCheckout || giftOrder) return;
   const field = document.querySelector("#received");
   const amount = Math.max(0, (moneyCents(field) ?? 0) + delta);
+  if (amount > 100000000000) return;
   field.value = (amount / 100).toFixed(2);
+  if (entry) field.dataset.checkoutEntry = String(entry);
+  else delete field.dataset.checkoutEntry;
   changeDue();
 }
 
