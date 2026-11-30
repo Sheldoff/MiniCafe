@@ -408,7 +408,8 @@ async function handle(request, env, ctx) {
         const start = new Date(Date.parse(day + "T00:00:00Z") - offset * 60000);
         const end = new Date(start.getTime() + 86400000);
         const format = (d) => d.toISOString().slice(0, 19).replace("T", " ");
-        sql = "SELECT data FROM orders WHERE created>=? AND created<?";
+        sql =
+          "SELECT data FROM orders WHERE coalesce(json_extract(data,'$.paid_at'),created)>=? AND coalesce(json_extract(data,'$.paid_at'),created)<?";
         values = [format(start), format(end)];
       }
       if (path === "stats") {
@@ -424,7 +425,8 @@ async function handle(request, env, ctx) {
         ),
         size = 30;
       const filtered =
-        sql + " AND coalesce(json_extract(data,'$.stats_cleared'),0)=0";
+        sql +
+        " AND coalesce(json_extract(data,'$.stats_cleared'),0)=0 AND coalesce(json_extract(data,'$.payment_pending'),0)=0";
       const rows = await env.DB.batch([
         env.DB.prepare("SELECT count(*) AS total FROM (" + filtered + ")").bind(
           ...values,

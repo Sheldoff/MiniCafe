@@ -53,10 +53,10 @@ public final class CafeStats {
     long drinksAmount = 0, foodAmount = 0;
     for (int n = 0; n < all.length(); n++) {
       JSONObject o = all.getJSONObject(n);
-      if (o.optBoolean("stats_cleared")) continue;
+      if (o.optBoolean("stats_cleared") || o.optBoolean("payment_pending")) continue;
       if (session != null
           ? o.optInt("session_id", 0) != session
-          : !date.format(new Date(utc(o.getString("created")))).equals(day)) continue;
+          : !date.format(new Date(utc(o.optString("paid_at", o.getString("created"))))).equals(day)) continue;
       chosen.put(o);
       long amount = total(o);
       revenue += amount;
@@ -221,10 +221,10 @@ public final class CafeStats {
     long start = Long.MAX_VALUE, end = 0;
     for (int n = 0; n < orders.length(); n++) {
       JSONObject o = orders.getJSONObject(n);
-      if (o.optBoolean("stats_cleared") || session == null || o.optInt("session_id") != session)
+      if (o.optBoolean("stats_cleared") || o.optBoolean("payment_pending") || session == null || o.optInt("session_id") != session)
         continue;
       chosen.put(o);
-      long at = utc(o.getString("created"));
+      long at = utc(o.optString("paid_at", o.getString("created")));
       start = Math.min(start, at);
       end = Math.max(end, at);
     }
@@ -243,7 +243,7 @@ public final class CafeStats {
     long pendingUnits = 0, pendingOrders = 0, oldest = Long.MAX_VALUE;
     for (int n = 0; n < chosen.length(); n++) {
       JSONObject o = chosen.getJSONObject(n);
-      long at = utc(o.getString("created")),
+      long at = utc(o.optString("paid_at", o.getString("created"))),
           key = at / (interval * 1000) * interval * 1000,
           amount = total(o);
       JSONObject bucket = buckets.get(key);

@@ -173,7 +173,8 @@ export function filterState(state, user) {
     delete state.next_guest_numbers;
     delete state.next_guest_number;
   } else if (user.location) {
-    const number = state.next_guest_numbers?.[user.location] ??
+    const number =
+      state.next_guest_numbers?.[user.location] ??
       (user.location === "cash" ? state.next_guest_number || 1 : 1);
     state.next_guest_numbers = { [user.location]: number };
     state.next_guest_number = number;
@@ -234,6 +235,9 @@ export function filterState(state, user) {
       cash_location: o.cash_location,
       cash_location_name: o.cash_location_name,
       cash_location_color: o.cash_location_color,
+      ...(o.payment_pending
+        ? { payment_pending: true, request: o.request }
+        : {}),
       items: o.items.map((i) => {
         const { catalog_price, requested_price, ...safe } = i;
         return safe;

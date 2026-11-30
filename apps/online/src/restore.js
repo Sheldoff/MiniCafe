@@ -69,6 +69,9 @@ export function restoreData(before, input) {
     string(o.guest || "", 100);
     string(o.comment || "", 500);
     date(o.created);
+    if (o.paid_at !== undefined) date(o.paid_at);
+    if (o.payment_pending && (o.payment || o.session_id !== 0))
+      fail("Некоректне замовлення до оплати");
     if (!Array.isArray(o.items) || !o.items.length || o.items.length > 100)
       fail("Некоректні позиції");
     for (const i of o.items) {

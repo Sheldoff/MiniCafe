@@ -406,6 +406,7 @@ function captureLocationDraft() {
     gift: giftOrder,
     numberGuest,
     paidCheckout,
+    dispatchedCheckout,
     draft,
     mixedAuto,
     payMode,
@@ -414,6 +415,8 @@ function captureLocationDraft() {
     checkoutEntry: alternativeCheckout()
       ? document.querySelector("#received").dataset.checkoutEntry
       : undefined,
+    checkoutExpression:
+      document.querySelector("#received").dataset.checkoutExpression,
     card: document.querySelector("#cardPaid").value,
   });
 }
@@ -427,6 +430,7 @@ cash = function () {
     giftOrder = saved?.gift || false;
     numberGuest = saved?.numberGuest || false;
     paidCheckout = saved?.paidCheckout || null;
+    dispatchedCheckout = saved?.dispatchedCheckout || null;
     draft =
       saved?.draft ||
       crypto.randomUUID?.() ||
@@ -440,6 +444,9 @@ cash = function () {
     if (alternativeCheckout() && saved.checkoutEntry)
       document.querySelector("#received").dataset.checkoutEntry =
         saved.checkoutEntry;
+    if (alternativeCheckout() && saved.checkoutExpression)
+      document.querySelector("#received").dataset.checkoutExpression =
+        saved.checkoutExpression;
     document.querySelector("#cardPaid").value = saved.card;
     mixedAuto = saved.mixedAuto !== false;
     payMode = saved.payMode || "mixed";
@@ -447,6 +454,7 @@ cash = function () {
     changeDue();
     updateGuestHint();
     renderPaidCheckout();
+    renderPendingCheckouts();
   }
 };
 

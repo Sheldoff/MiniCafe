@@ -140,13 +140,15 @@ export const inLocation = (item, route, id) =>
 
 export function checkLocationChange(id, rows, orders) {
   if (
-    orders.some((o) =>
-      o.items.some(
-        (i) =>
-          !["delivered", "cancelled"].includes(i.status) &&
-          (o.cash_location === id ||
-            itemDestinations(i).some((d) => d.id === id)),
-      ),
+    orders.some(
+      (o) =>
+        (o.payment_pending && (o.cash_location || "cash") === id) ||
+        o.items.some(
+          (i) =>
+            !["delivered", "cancelled"].includes(i.status) &&
+            (o.cash_location === id ||
+              itemDestinations(i).some((d) => d.id === id)),
+        ),
     )
   )
     throw Error("Спочатку завершіть активні замовлення цієї локації");

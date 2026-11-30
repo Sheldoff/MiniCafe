@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mutate } from "../src/domain.js";
+import { mutate, pending, report } from "../src/domain.js";
 import { validateLocation } from "../src/locations.js";
 import { restoreData } from "../src/restore.js";
 const initial = () => ({
@@ -51,6 +51,27 @@ const sale = (request, guest = "") => ({
   items: [{ id: 1, qty: 1 }],
   cash_given: 0,
   card_amount: 5000,
+});
+
+test("order dispatch reaches fulfillment once and only settlement enters the report", () => {
+  const input = { ...sale("deferred", "Олена"), defer_payment: true, card_amount: 0 };
+  let d = write(initial(), "order", input);
+  assert.equal(pending(d.orders[0]), true);
+  assert.equal(d.orders[0].items[0].status, "new");
+  assert.equal(d.orders[0].payment, undefined);
+  assert.equal(d.active_session, 0);
+  assert.equal(report(d, new URLSearchParams("session=0")).order_count, 0);
+  d = restoreData(d, structuredClone(d));
+  d = write(d, "order", input);
+  assert.equal(d.orders.length, 1);
+  const settle = { request: input.request, settle_payment: true, cash_given: 10000, card_amount: 0 };
+  assert.throws(() => write(d, "order", { ...settle, cash_given: 0 }));
+  assert.throws(() => write(d, "order", { ...settle, location_id: "loc-" + "a".repeat(32) }), /Інша каса/);
+  d = write(d, "order", settle);
+  d = write(d, "order", settle);
+  assert.equal(d.orders.length, 1);
+  assert.equal(d.orders[0].payment.change, 5000);
+  assert.equal(report(d, new URLSearchParams("session=" + d.active_session)).order_count, 1);
 });
 // The production writer uses this same private-snapshot + atomic-commit boundary.
 function write(d, path, input) {
