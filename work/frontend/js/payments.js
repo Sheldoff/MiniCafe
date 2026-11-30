@@ -78,8 +78,7 @@ function selectPay(mode) {
 }
 
 function paymentEdited(which) {
-  if (which === "cash")
-    hideSuggestions(document.querySelector("#cashSuggestions"));
+  if (which === "cash") hideCashSuggestions();
   let cashInput = document.querySelector("#received"),
     cardInput = document.querySelector("#cardPaid");
   if (which === "cash" && !cashInput.value.trim()) {
@@ -282,16 +281,17 @@ function showCashSuggestions() {
     !paidCheckout &&
     !giftOrder
   ) {
-    panel.dataset.hiding = "false";
-    panel.popupMotion = disclosure(panel, true, 140);
+    panel.hidden = false;
   }
 }
 
+function hideCashSuggestions() {
+  const panel = document.querySelector("#cashSuggestions");
+  if (panel) panel.hidden = true;
+}
+
 function closeCashSuggestions(event) {
-  if (!event.currentTarget.contains(event.relatedTarget)) {
-    const panel = document.querySelector("#cashSuggestions");
-    if (panel && !panel.hidden) hideSuggestions(panel);
-  }
+  if (!event.currentTarget.contains(event.relatedTarget)) hideCashSuggestions();
 }
 
 function chooseCashSuggestion(amount) {
@@ -299,6 +299,4 @@ function chooseCashSuggestion(amount) {
   field.blur();
   field.value = amount.toFixed(2);
   paymentEdited("cash");
-  const panel = document.querySelector("#cashSuggestions");
-  hideSuggestions(panel);
 }
