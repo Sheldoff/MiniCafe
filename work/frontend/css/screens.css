@@ -1300,21 +1300,40 @@ textarea {
 .cash-grid #send[hidden] {
   display: none;
 }
-.checkout-denominations,
+.checkout-keypad,
 .checkout-methods {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.checkout-denominations button {
-  min-height: 44px;
+
+.checkout-keypad {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.checkout-keypad button {
+  min-width: 0;
+  min-height: clamp(48px, 11vw, 66px);
+  padding-inline: 4px;
+  border: 2px solid var(--border);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: clamp(20px, 5vw, 32px);
   font-weight: 700;
-  user-select: none;
+  font-variant-numeric: tabular-nums;
   touch-action: manipulation;
+  user-select: none;
 }
-.checkout-denomination:nth-child(n + 3) {
-  grid-column: 1 / -1;
+
+.checkout-keypad button[data-checkout-amount] {
+  background: var(--raised);
+  border-color: var(--accent);
 }
+
+.checkout-methods {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .checkout-methods {
   margin: 12px 0;
 }
@@ -1338,6 +1357,11 @@ textarea {
   font-size: 15px;
   font-weight: 700;
   text-align: center;
+}
+
+.alternative-checkout #paidSum {
+  font-size: clamp(22px, 6vw, 36px);
+  font-variant-numeric: tabular-nums;
 }
 
 .checkout-mode-settings,
@@ -1376,16 +1400,6 @@ textarea {
   width: auto;
   margin: 0;
   accent-color: var(--accent);
-}
-
-.checkout-denomination {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  gap: 6px;
-}
-
-.checkout-minus {
-  font-size: 20px;
 }
 
 .cash-guest-row {

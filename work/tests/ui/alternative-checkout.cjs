@@ -14,20 +14,49 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       await page.goto(base + "/?key=" + key + "#cash");
       const amount = (cents) =>
         page.locator(`[data-checkout-amount="${cents}"]`);
-      await amount(1000).waitFor();
+      await amount(20000).waitFor();
       assert.deepEqual(
         await page.locator("[data-checkout-amount]").allTextContents(),
-        ["10", "5", "50", "100", "500"],
+        ["500", "200", "100", "50"],
       );
       const orderBodies = [];
       await page.route("**/api/order", async (route) => {
         orderBodies.push(route.request().postDataJSON());
         await route.fulfill({ json: { id: 1 } });
       });
-      await amount(1000).click();
-      await page.getByRole("button", { name: "Відняти 5 грн" }).click();
-      assert.equal(await page.locator("#received").inputValue(), "5.00");
-      await page.getByRole("button", { name: "Відняти 10 грн" }).click();
+      const keypress = (value) =>
+        page.locator(`[data-checkout-key="${value}"]`).click();
+      assert.deepEqual(
+        await page.locator(".checkout-keypad button").allTextContents(),
+        [
+          "7",
+          "8",
+          "9",
+          "500",
+          "4",
+          "5",
+          "6",
+          "200",
+          "1",
+          "2",
+          "3",
+          "100",
+          "0",
+          "+",
+          "C",
+          "50",
+        ],
+      );
+      await keypress("1");
+      await keypress("2");
+      await keypress("+");
+      await keypress("3");
+      assert.equal(await page.locator("#received").inputValue(), "15.00");
+      await amount(20000).click();
+      assert.equal(await page.locator("#received").inputValue(), "215.00");
+      await amount(20000).click({ delay: 500 });
+      assert.equal(await page.locator("#received").inputValue(), "15.00");
+      await keypress("C");
       assert.equal(await page.locator("#received").inputValue(), "0.00");
       const addItem = () => page.locator('[data-product="1"]').click();
       await addItem();
@@ -38,17 +67,16 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
           .locator("#change")
           .evaluate((element) => element.classList.contains("payment-error")),
       );
-      await amount(500).click();
+      await keypress("5");
       await page.getByRole("button", { name: "Готівка", exact: true }).click();
       assert.match(await page.locator("#change").textContent(), /Не вистачає/);
       assert.equal(orderBodies.length, 0);
       await amount(50000).click();
-      await amount(1000).click({ delay: 500 });
-      await amount(500).click({ delay: 500 });
-      assert.equal(await page.locator("#received").inputValue(), "490.00");
+      await amount(5000).click({ delay: 500 });
+      assert.equal(await page.locator("#received").inputValue(), "455.00");
       await page.getByRole("button", { name: "Готівка", exact: true }).click();
       await page.waitForFunction(() => !busy && !cart.length);
-      assert.equal(orderBodies[0].cash_given, 49000);
+      assert.equal(orderBodies[0].cash_given, 45500);
       assert.equal(orderBodies[0].card_amount, 0);
       assert.equal(orderBodies[0].number_guest, false);
       const product = page.locator('[data-product="1"]');
@@ -81,7 +109,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       assert.equal(orderBodies[1].items[0].unit_price, total);
 
       const cashBox = await page.locator(".checkout-methods").boundingBox();
-      const billsBox = await amount(50000).boundingBox();
+      const billsBox = await amount(5000).boundingBox();
       assert(cashBox.y - billsBox.y - billsBox.height >= 12);
       const paidBox = await page
         .locator(".checkout-summary .paid-line")
@@ -122,7 +150,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       await page.reload();
       await page.evaluate(() => change("cash"));
       await page.locator("#received").waitFor();
-      assert.equal(await amount(1000).count(), 0);
+      assert.equal(await amount(20000).count(), 0);
       await addItem();
       await product.click({ delay: 400 });
       assert.equal(await page.evaluate(() => cart[0].qty), 1);

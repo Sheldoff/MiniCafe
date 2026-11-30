@@ -411,6 +411,9 @@ function captureLocationDraft() {
     payMode,
     guest: document.querySelector("#guest").value,
     cash: document.querySelector("#received").value,
+    checkoutEntry: alternativeCheckout()
+      ? document.querySelector("#received").dataset.checkoutEntry
+      : undefined,
     card: document.querySelector("#cardPaid").value,
   });
 }
@@ -434,6 +437,9 @@ cash = function () {
   if (saved) {
     document.querySelector("#guest").value = saved.guest;
     document.querySelector("#received").value = saved.cash;
+    if (alternativeCheckout() && saved.checkoutEntry)
+      document.querySelector("#received").dataset.checkoutEntry =
+        saved.checkoutEntry;
     document.querySelector("#cardPaid").value = saved.card;
     mixedAuto = saved.mixedAuto !== false;
     payMode = saved.payMode || "mixed";
