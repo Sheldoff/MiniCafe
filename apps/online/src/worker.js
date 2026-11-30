@@ -56,6 +56,7 @@ const writes = new Set([
   "session/start",
   "session/rename",
   "session/end",
+  "session/delete",
   "expenses",
   "expenses/update",
   "calculate-menu",

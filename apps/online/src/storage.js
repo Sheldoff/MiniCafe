@@ -51,6 +51,8 @@ export function mutationQuery(path, input, meta) {
       [JSON.stringify(ids)],
     ];
   }
+  if (path === "session/delete")
+    return ["SELECT data FROM orders WHERE session_id=?", [input.id]];
   if (["stats/clear", "transaction/clear"].includes(path))
     return ["SELECT data FROM orders", []];
   return ["SELECT data FROM orders WHERE 0", []];

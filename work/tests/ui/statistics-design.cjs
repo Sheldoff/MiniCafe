@@ -34,7 +34,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await page.waitForFunction(
         () => !document.querySelector(".stats-content-ghost"),
       );
-      await page.locator(".stats-maintenance summary").click();
+      assert.equal(await page.locator(".stats-maintenance").count(), 0);
       const original = await page.evaluate(() => JSON.stringify(statsCurrent));
       for (const palette of ["coffee", "standard"])
         for (const mode of ["light", "dark"]) {
@@ -98,7 +98,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
 
       await page
         .getByRole("button", {
-          name: "Повністю очистити статистику",
+          name: "Видалити поточну сесію",
           exact: true,
         })
         .waitFor({ state: "visible" });

@@ -1419,11 +1419,6 @@ textarea {
   color: var(--on-accent);
 }
 
-#paidCheckoutNotice {
-  color: var(--success);
-  font-weight: 700;
-}
-
 .slow-checkout-option {
   display: flex;
   align-items: center;
@@ -1501,4 +1496,26 @@ textarea {
 #pendingCheckoutList:not([hidden]) {
   display: grid;
   gap: 5px;
+}
+
+.checkout-warning-anchor {
+  position: relative;
+}
+.checkout-guest-warning {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 6;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.checkout-send-row:has(#dispatchCheckout[hidden]) {
+  grid-template-columns: 1fr;
 }

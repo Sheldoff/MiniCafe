@@ -54,6 +54,24 @@ public class ClearStatsTest {
     int active = s.state().getInt("active_session");
     check(s.statistics(active, null, 0).getInt("order_count") == 1, "new stats");
     check(s.history(active, null, 0, 0).getInt("total") == 1, "history");
+    s.mutate("/api/session/end", new JSONObject());
+    int delivered = order(s, "session-delete-delivered");
+    int queued = order(s, "session-delete-queued");
+    int deleteId = s.state().getInt("active_session");
+    s.mutate("/api/issue", new JSONObject().put("id", delivered).put("route", "bar"));
+    s.mutate("/api/session/delete", new JSONObject().put("id", deleteId).put("confirm", true));
+    check(s.state().getInt("active_session") == 0, "Deleted session is still active");
+    check(s.statistics(active, null, 0).getInt("order_count") == 1, "Unrelated session changed");
+    s = new CafeStore(f);
+    JSONArray remaining = s.state().getJSONArray("orders");
+    boolean queueKept = false;
+    for (int i = 0; i < remaining.length(); i++) {
+      JSONObject entry = remaining.getJSONObject(i);
+      check(entry.getInt("id") != delivered, "Delivered order remained after deletion");
+      if (entry.getInt("id") == queued)
+        queueKept = entry.optBoolean("stats_cleared") && entry.getInt("session_id") == 0;
+    }
+    check(queueKept, "Undelivered order was not retained on the queue");
     System.out.println(
         "PASS auto sessions; confirmed clear removes reports, preserves pending"
             + " queues/menu/counters, restart and new stats");

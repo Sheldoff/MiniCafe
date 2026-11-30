@@ -481,6 +481,32 @@ export function mutate(d, path, input) {
   } else if (path === "session/rename") {
     find(d.sessions, integer(input.id, 1)).name = text(input.name, 100, true);
     changed.add("sessions");
+  } else if (path === "session/delete") {
+    if (input.confirm !== true) fail("Підтвердьте видалення сесії");
+    const id = integer(input.id, 1);
+    find(d.sessions, id);
+    const removed = new Set();
+    d.orders = orders.filter((order) => {
+      if (order.session_id !== id) return true;
+      if (pending(order)) {
+        order.stats_cleared = true;
+        order.session_id = 0;
+        return true;
+      }
+      removed.add(order.id);
+      return false;
+    });
+    for (const [route, entries] of Object.entries(d.issue_undo || {}))
+      d.issue_undo[route] = entries.filter(
+        (entry) => !removed.has(entry.order),
+      );
+    d.sessions = d.sessions.filter((entry) => entry.id !== id);
+    d.calculator_expenses = d.calculator_expenses.filter(
+      (entry) => entry.session_id !== id,
+    );
+    if (d.active_session === id) d.active_session = 0;
+    d.expenses_version++;
+    ["orders", "sessions", "expenses"].forEach((key) => changed.add(key));
   } else if (path === "session/start") {
     if (d.active_session) fail("Спочатку завершіть сесію");
     result.id = session(d, input.name || "");

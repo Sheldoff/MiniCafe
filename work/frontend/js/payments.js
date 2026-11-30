@@ -78,6 +78,8 @@ function selectPay(mode) {
 }
 
 function paymentEdited(which) {
+  if (which === "cash")
+    hideSuggestions(document.querySelector("#cashSuggestions"));
   let cashInput = document.querySelector("#received"),
     cardInput = document.querySelector("#cardPaid");
   if (which === "cash" && !cashInput.value.trim()) {
@@ -170,7 +172,7 @@ function initializeFields(root = document) {
 }
 
 function alternativeCheckout() {
-  return localStorage.getItem("minicafe-checkout") !== "classic";
+  return localStorage.getItem("minicafe-checkout") === "alternative";
 }
 
 function setCheckoutMode(mode) {
@@ -193,7 +195,7 @@ function checkoutButtons() {
           : `<button type="button" data-checkout-key="${key}" ${key === "+" ? 'aria-label="Додати наступну суму"' : ""} onclick="checkoutKey(this.dataset.checkoutKey)">${key}</button>`,
     ),
   );
-  return `<div class="checkout-keypad" role="group" aria-label="Введення суми">${keys.join("")}</div><div class="checkout-methods"><button type="button" class="primary" data-checkout-pay="cash" onclick="send('cash')">Готівка</button><button type="button" class="primary" onclick="send('card')">Карта</button></div>`;
+  return `<div class="checkout-keypad" role="group" aria-label="Введення суми">${keys.join("")}</div><div class="checkout-methods"><button type="button" class="primary" data-checkout-pay="cash" onclick="send('cash', false, this)">Готівка</button><button type="button" class="primary" onclick="send('card', false, this)">Карта</button></div>`;
 }
 
 function checkoutKey(key) {
@@ -273,7 +275,13 @@ function addCheckoutAmount(event, button) {
 
 function showCashSuggestions() {
   const panel = document.querySelector("#cashSuggestions");
-  if (panel?.hidden && !alternativeCheckout() && !paidCheckout && !giftOrder) {
+  if (
+    panel?.hidden &&
+    document.querySelector("#received").dataset.moneyEdited !== "true" &&
+    !alternativeCheckout() &&
+    !paidCheckout &&
+    !giftOrder
+  ) {
     panel.dataset.hiding = "false";
     panel.popupMotion = disclosure(panel, true, 140);
   }

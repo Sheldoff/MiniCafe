@@ -1416,6 +1416,59 @@ public final class CafeStore {
         find(work.getJSONArray("sessions"), sid).put("ended", now());
         work.put("active_session", 0).put("require_session_start", false);
       }
+    } else if (path.equals("/api/session/delete")) {
+      if (!Boolean.TRUE.equals(d.opt("confirm")))
+        throw new IllegalArgumentException("Підтвердьте видалення сесії");
+      int id = (int) exactNumber(d, "id", 1, Integer.MAX_VALUE);
+      JSONArray sessions = work.getJSONArray("sessions");
+      find(sessions, id);
+      JSONArray remainingSessions = new JSONArray();
+      for (int i = 0; i < sessions.length(); i++) {
+        JSONObject session = sessions.getJSONObject(i);
+        if (session.getInt("id") != id) remainingSessions.put(session);
+      }
+      Set<Integer> removed = new HashSet<>();
+      JSONArray remainingOrders = new JSONArray();
+      for (int i = 0; i < orders.length(); i++) {
+        JSONObject order = orders.getJSONObject(i);
+        if (order.optInt("session_id") != id) {
+          remainingOrders.put(order);
+          continue;
+        }
+        boolean pending = order.optBoolean("payment_pending");
+        JSONArray items = order.getJSONArray("items");
+        for (int j = 0; j < items.length(); j++) {
+          String status = items.getJSONObject(j).getString("status");
+          if (!"delivered".equals(status) && !"cancelled".equals(status)) pending = true;
+        }
+        if (pending) remainingOrders.put(order.put("stats_cleared", true).put("session_id", 0));
+        else removed.add(order.getInt("id"));
+      }
+      JSONObject undo = work.optJSONObject("issue_undo");
+      if (undo != null) {
+        for (Iterator<String> keys = undo.keys(); keys.hasNext();) {
+          String route = keys.next();
+          JSONArray entries = undo.getJSONArray(route), remaining = new JSONArray();
+          for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            if (!removed.contains(entry.getInt("order"))) remaining.put(entry);
+          }
+          undo.put(route, remaining);
+        }
+      }
+      JSONArray expenses = work.optJSONArray("calculator_expenses"), remainingExpenses = new JSONArray();
+      if (expenses != null) {
+        for (int i = 0; i < expenses.length(); i++) {
+          JSONObject expense = expenses.getJSONObject(i);
+          if (expense.optInt("session_id") != id) remainingExpenses.put(expense);
+        }
+      }
+      work.put("sessions", remainingSessions)
+          .put("orders", remainingOrders)
+          .put("calculator_expenses", remainingExpenses)
+          .put("expenses_version", work.optLong("expenses_version", 0) + 1);
+      if (work.optInt("active_session") == id)
+        work.put("active_session", 0).put("require_session_start", false);
     } else if (path.equals("/api/stats/clear")) {
       if (!d.optBoolean("confirm", false))
         throw new IllegalArgumentException("Підтвердьте очищення статистики");
@@ -1957,11 +2010,13 @@ public final class CafeStore {
         || path.equals("/api/transaction/clear")
         || path.equals("/api/transaction/hide")
         || path.equals("/api/card-payment/hide")
+        || path.equals("/api/session/delete")
         || path.equals("/api/stats/clear")) domains.add("orders");
     if (path.contains("session") || path.equals("/api/order") || path.equals("/api/stats/clear"))
       domains.add("sessions");
     if (path.contains("expenses")
         || path.equals("/api/calculate-menu")
+        || path.equals("/api/session/delete")
         || path.equals("/api/stats/clear")) domains.add("expenses");
     if (path.startsWith("/api/location/") || path.equals("/api/settings/update"))
       domains.add("locations");
