@@ -40,7 +40,22 @@ const routeCheck = (r) =>
   ["bar", "instant"].includes(r) || fail("Невідома видача");
 const normalize = (s) => s.trim().replace(/\s+/g, " ").toLowerCase();
 export const pending = (o) =>
+  o.payment_pending === true ||
   o.items.some((i) => !["delivered", "cancelled"].includes(i.status));
+function orderPayment(input, total, gift) {
+  const cash = integer(input.cash_given);
+  const card = integer(input.card_amount);
+  if (gift && (cash || card)) fail("Подарунок має нульову оплату");
+  if (cash + card < total) fail("Недостатня оплата", total - cash - card);
+  return {
+    cash_given: cash,
+    card_amount: card,
+    cash_amount: total - card,
+    change: cash + card - total,
+    total,
+  };
+}
+
 export function validateProduct(p) {
   p.name = text(p.name, 100, true);
   p.category = text(p.category, 100, true);
@@ -244,7 +259,38 @@ export function mutate(d, path, input) {
   } else if (path === "order") {
     const idempotency = requestId(input.request);
     const existing = orders.find((o) => o.request === idempotency);
-    if (existing) return { result: { id: existing.id }, changed };
+    if (existing) {
+      if (!existing.payment_pending || input.settle_payment !== true)
+        return {
+          result: {
+            id: existing.id,
+            ...(existing.payment_pending ? { payment_pending: true } : {}),
+          },
+          changed,
+        };
+      if ((existing.cash_location || "cash") !== (input.location_id || "cash"))
+        fail("Інша каса");
+      for (const item of existing.items)
+        if (item.status === "cancelled") item.price = 0;
+      const total = existing.items.reduce(
+        (sum, item) => sum + item.price * item.qty,
+        0,
+      );
+      existing.payment = orderPayment(input, total, existing.gift);
+      existing.session_id = d.active_session || session(d);
+      existing.paid_at = now();
+      delete existing.payment_pending;
+      delete existing.stats_cleared;
+      for (const key of ["orders", "sessions", "expenses"]) {
+        changed.add(key);
+        d.versions[key] = (d.versions[key] || 0) + 1;
+      }
+      return { result: { id: existing.id, payment_pending: false }, changed };
+    }
+    if (input.settle_payment === true) fail("Замовлення до оплати не знайдено");
+    const deferred = input.defer_payment === true && !input.gift;
+    if (deferred && input.public_code !== undefined)
+      fail("Для гостьового коду потрібна оплата");
     if (
       !Array.isArray(input.items) ||
       !input.items.length ||
@@ -287,10 +333,7 @@ export function mutate(d, path, input) {
       };
     });
     const total = items.reduce((n, i) => n + i.price * i.qty, 0);
-    const cash = integer(input.cash_given),
-      card = integer(input.card_amount);
-    if (input.gift && (cash || card)) fail("Подарунок має нульову оплату");
-    if (cash + card < total) fail("Недостатня оплата", total - cash - card);
+    const payment = deferred ? null : orderPayment(input, total, input.gift);
     const cashId = input.location_id || "cash",
       cashier = locationById(d.locations || [], cashId);
     let guest = text(input.guest || "", 100);
@@ -323,7 +366,7 @@ export function mutate(d, path, input) {
       if (cashId === "cash") d.next_guest_number = number + 1;
     }
     if (!guest) guest = "Гість";
-    const sid = d.active_session || session(d);
+    const sid = deferred ? 0 : d.active_session || session(d);
     orders.push({
       id,
       request: idempotency,
@@ -335,17 +378,12 @@ export function mutate(d, path, input) {
       place: "",
       items,
       events: [],
-      payment: {
-        cash_given: cash,
-        card_amount: card,
-        cash_amount: total - card,
-        change: cash + card - total,
-        total,
-      },
+      ...(deferred ? { payment_pending: true } : { payment }),
     });
     applyRouting(orders[orders.length - 1], input, d.locations || []);
     result = {
       id,
+      ...(deferred ? { payment_pending: true } : {}),
       ...(input.number_guest ? { guest_number: guestNumber } : {}),
     };
     ["orders", "products", "sessions", "expenses"].forEach((x) =>
@@ -562,12 +600,15 @@ export function mutate(d, path, input) {
 }
 
 export function selected(o, params) {
-  if (o.stats_cleared) return false;
+  if (o.stats_cleared || o.payment_pending) return false;
   if (params.has("session"))
     return o.session_id === Number(params.get("session")) && !o.pending_session;
   const offset = Math.max(-840, Math.min(840, Number(params.get("tz")) || 0));
   return (
-    new Date(Date.parse(o.created.replace(" ", "T") + "Z") + offset * 60000)
+    new Date(
+      Date.parse((o.paid_at || o.created).replace(" ", "T") + "Z") +
+        offset * 60000,
+    )
       .toISOString()
       .slice(0, 10) === params.get("day")
   );

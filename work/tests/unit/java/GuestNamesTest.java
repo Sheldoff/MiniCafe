@@ -35,6 +35,19 @@ public class GuestNamesTest {
   check(s.state().getInt("next_guest_number") == 5, "Numbered retry advanced counter");
   s.mutate("/api/order", sale("numbered-anonymous", "").put("number_guest", true));
   guest(s, "Гість №5");
+  JSONObject deferred = sale("deferred", "Олена").put("defer_payment", true).put("cash_given", 0);
+  int deferredId = s.mutate("/api/order", deferred).getInt("id");
+  check(s.mutate("/api/order", deferred).getInt("id") == deferredId, "Dispatch duplicated an order");
+  JSONObject pending = s.state().getJSONArray("orders").getJSONObject(0);
+  check(pending.optBoolean("payment_pending") && !pending.has("payment"), "Dispatch recorded a payment");
+  check(pending.getJSONArray("items").getJSONObject(0).getString("status").equals("new"), "Dispatch did not reach fulfillment");
+  JSONObject settle = new JSONObject().put("request", "deferred").put("settle_payment", true)
+      .put("cash_given", 10000).put("card_amount", 0);
+  s = new CafeStore(file);
+  check(s.mutate("/api/order", settle).getInt("id") == deferredId, "Payment did not settle the original order");
+  check(s.mutate("/api/order", settle).getInt("id") == deferredId, "Payment retry duplicated the order");
+  JSONObject paid = s.state().getJSONArray("orders").getJSONObject(0);
+  check(!paid.optBoolean("payment_pending") && paid.has("payment"), "Payment missing after settlement");
   System.out.println("PASS anonymous guest sequence, named sales, atomic failures/retries, restart and required cash setting");
  }
 }

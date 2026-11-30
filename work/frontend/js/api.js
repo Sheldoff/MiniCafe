@@ -228,6 +228,11 @@ async function fetchState() {
     if (view === "cash") {
       moveCashIndicator();
       updateGuestHint();
+      renderPendingCheckouts();
+      if (dispatchedCheckout && !paidCheckout) {
+        document.querySelector("#sum").textContent = money(orderTotal());
+        changeDue();
+      }
     }
     setNoticeVisible(false);
     document.querySelector("#connection").textContent = "● Підключено";

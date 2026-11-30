@@ -366,9 +366,12 @@ public final class CafeStore {
       for (int i = 0; i < os.length(); i++) {
         JSONObject order = os.getJSONObject(i);
         if (!order.optBoolean("stats_cleared")
+            && !order.optBoolean("payment_pending")
             && !sessionIds.contains(order.optInt("session_id", 0)))
           throw new IllegalArgumentException("Не знайдено сесію замовлення");
         JSONObject pay = order.optJSONObject("payment");
+        if (order.optBoolean("payment_pending") && (pay != null || order.optInt("session_id") != 0))
+          throw new IllegalArgumentException("Некоректне замовлення до оплати");
         if (pay != null) {
           long total = CafeStats.total(order),
               cash = pay.getLong("cash_amount"),
@@ -691,7 +694,7 @@ public final class CafeStore {
     }
     for (int i = orders.length() - 1; i >= 0; i--) {
       JSONObject original = orders.getJSONObject(i);
-      boolean pending = false;
+      boolean pending = original.optBoolean("payment_pending");
       JSONArray its = original.getJSONArray("items");
       for (int j = 0; j < its.length(); j++)
         if (!Arrays.asList("delivered", "cancelled")
@@ -825,10 +828,10 @@ public final class CafeStore {
     date.setTimeZone(new SimpleTimeZone(offset * 60000, "history"));
     for (int i = all.length() - 1; i >= 0; i--) {
       JSONObject o = all.getJSONObject(i);
-      if (o.optBoolean("stats_cleared")) continue;
+      if (o.optBoolean("stats_cleared") || o.optBoolean("payment_pending")) continue;
       if (session != null
           ? o.optInt("session_id", 0) == session
-          : date.format(new Date(CafeStats.utc(o.getString("created")))).equals(day))
+          : date.format(new Date(CafeStats.utc(o.optString("paid_at", o.getString("created"))))).equals(day))
         matching.put(o);
     }
     for (int i = page * 50; i < Math.min(matching.length(), page * 50 + 50); i++)
@@ -1064,6 +1067,8 @@ public final class CafeStore {
       throws Exception {
     for (int n = 0; n < orders.length(); n++) {
       JSONObject o = orders.getJSONObject(n);
+      if (o.optBoolean("payment_pending") && id.equals(o.optString("cash_location", "cash")))
+        throw new IllegalArgumentException("Спочатку завершіть оплату замовлень цієї каси");
       JSONArray items = o.getJSONArray("items");
       for (int j = 0; j < items.length(); j++) {
         JSONObject item = items.getJSONObject(j);
@@ -1316,6 +1321,28 @@ public final class CafeStore {
         || role.equals(location(data.optJSONArray("locations"), id).getString("kind"));
   }
 
+  private static JSONObject orderPayment(JSONObject d, long total, boolean gift) throws Exception {
+      if (!d.has("cash_given") || !d.has("card_amount"))
+        throw new PaymentError("Вкажіть оплату готівкою або карткою", total);
+      long given = d.getLong("cash_given"), card = d.getLong("card_amount");
+      if (gift && (given != 0 || card != 0))
+        throw new IllegalArgumentException("Подарункове замовлення має нульову оплату");
+      if (given < 0 || card < 0 || given > 100000000000L || card > 100000000000L)
+        throw new IllegalArgumentException("Некоректна сума оплати");
+      if (given + card < total)
+        throw new PaymentError(
+            "Недостатня оплата. Не вистачає "
+                + String.format(Locale.US, "%.2f", (total - given - card) / 100.0)
+                + " грн",
+            total - given - card);
+      return new JSONObject()
+              .put("cash_given", given)
+              .put("cash_amount", total - card)
+              .put("card_amount", card)
+              .put("change", given - (total - card))
+              .put("total", total);
+  }
+
   public synchronized JSONObject mutate(String path, JSONObject d) throws Exception {
     JSONObject work = new JSONObject(data.toString()), result = new JSONObject().put("ok", true);
     JSONArray ps = work.getJSONArray("products"), orders = work.getJSONArray("orders");
@@ -1395,7 +1422,7 @@ public final class CafeStore {
       JSONArray keep = new JSONArray();
       for (int i = 0; i < orders.length(); i++) {
         JSONObject o = orders.getJSONObject(i);
-        boolean pending = false;
+        boolean pending = o.optBoolean("payment_pending");
         JSONArray items = o.getJSONArray("items");
         for (int j = 0; j < items.length(); j++)
           if (!Arrays.asList("delivered", "cancelled")
@@ -1645,120 +1672,133 @@ public final class CafeStore {
       String req = d.getString("request");
       if (req.isEmpty() || req.length() > 200)
         throw new IllegalArgumentException("Некоректний номер запиту");
+      JSONObject existing = null;
       for (int i = 0; i < orders.length(); i++)
-        if (req.equals(orders.getJSONObject(i).getString("request")))
-          return new JSONObject().put("id", orders.getJSONObject(i).getInt("id"));
-      // Consume in the same atomic commit as payment; failed payment and load
-      // leave the draft available. Request retries above remain idempotent.
-      if (d.has("public_code"))
-        findGuestCode(work, d.getString("public_code")).put("used_request", req);
-      JSONArray inputs = d.getJSONArray("items"), items = new JSONArray();
-      if (inputs.length() < 1 || inputs.length() > 300)
-        throw new IllegalArgumentException("Додайте товари до замовлення");
-      int oid = next(work, "nextOrder");
-      for (int i = 0; i < inputs.length(); i++) {
-        JSONObject input = inputs.getJSONObject(i), p = find(ps, input.getInt("id"));
-        JSONArray unavailable = p.optJSONArray("unavailable_at");
-        if (unavailable != null)
-          for (int n = 0; n < unavailable.length(); n++)
-            if (unavailable.getString(n).equals(d.optString("location_id", "cash")))
-              throw new IllegalArgumentException("Позиція недоступна на цій касі");
-        int qty = input.getInt("qty");
-        long requested = p.getLong("price");
-        if (input.has("unit_price")) {
-          Object value = input.get("unit_price");
-          if (!(value instanceof Number)
-              || ((Number) value).doubleValue() != ((Number) value).longValue())
-            throw new IllegalArgumentException("Некоректна ціна позиції");
-          requested = ((Number) value).longValue();
-          if (requested < 0 || requested > 100000000)
-            throw new IllegalArgumentException("Некоректна ціна позиції");
+        if (req.equals(orders.getJSONObject(i).getString("request"))) {
+          existing = orders.getJSONObject(i);
+          break;
         }
-        long charged = d.optBoolean("gift", false) ? 0 : requested;
-        if (p.getInt("active") != 1 || p.optBoolean("sold_out", false) || qty < 1 || qty > 99)
-          throw new IllegalArgumentException(
-              "Товар закінчився, недоступний або неправильна кількість");
-        items.put(
+      if (existing != null) {
+        boolean pendingPayment = existing.optBoolean("payment_pending");
+        if (!pendingPayment || !d.optBoolean("settle_payment"))
+          return new JSONObject().put("id", existing.getInt("id")).put("payment_pending", pendingPayment ? true : null);
+        if (!existing.optString("cash_location", "cash").equals(d.optString("location_id", "cash")))
+          throw new IllegalArgumentException("Інша каса");
+        long total = 0;
+        JSONArray items = existing.getJSONArray("items");
+        for (int i = 0; i < items.length(); i++) {
+          JSONObject item = items.getJSONObject(i);
+          if ("cancelled".equals(item.getString("status"))) item.put("price", 0);
+          total += item.getLong("price") * item.getInt("qty");
+        }
+        existing.put("payment", orderPayment(d, total, existing.optBoolean("gift")));
+        int sessionId = work.optInt("active_session", 0);
+        if (sessionId == 0) sessionId = createSession(work, "");
+        existing.put("session_id", sessionId).put("paid_at", now());
+        existing.remove("payment_pending");
+        existing.remove("stats_cleared");
+        result = new JSONObject().put("id", existing.getInt("id")).put("payment_pending", false);
+      } else {
+        if (d.optBoolean("settle_payment"))
+          throw new IllegalArgumentException("Замовлення до оплати не знайдено");
+        boolean deferred = d.optBoolean("defer_payment") && !d.optBoolean("gift");
+        if (deferred && d.has("public_code"))
+          throw new IllegalArgumentException("Для гостьового коду потрібна оплата");
+        // Consume in the same atomic commit as payment; failed payment and load
+        // leave the draft available. Request retries above remain idempotent.
+        if (d.has("public_code"))
+          findGuestCode(work, d.getString("public_code")).put("used_request", req);
+        JSONArray inputs = d.getJSONArray("items"), items = new JSONArray();
+        if (inputs.length() < 1 || inputs.length() > 300)
+          throw new IllegalArgumentException("Додайте товари до замовлення");
+        int oid = next(work, "nextOrder");
+        for (int i = 0; i < inputs.length(); i++) {
+          JSONObject input = inputs.getJSONObject(i), p = find(ps, input.getInt("id"));
+          JSONArray unavailable = p.optJSONArray("unavailable_at");
+          if (unavailable != null)
+            for (int n = 0; n < unavailable.length(); n++)
+              if (unavailable.getString(n).equals(d.optString("location_id", "cash")))
+                throw new IllegalArgumentException("Позиція недоступна на цій касі");
+          int qty = input.getInt("qty");
+          long requested = p.getLong("price");
+          if (input.has("unit_price")) {
+            Object value = input.get("unit_price");
+            if (!(value instanceof Number)
+                || ((Number) value).doubleValue() != ((Number) value).longValue())
+              throw new IllegalArgumentException("Некоректна ціна позиції");
+            requested = ((Number) value).longValue();
+            if (requested < 0 || requested > 100000000)
+              throw new IllegalArgumentException("Некоректна ціна позиції");
+          }
+          long charged = d.optBoolean("gift", false) ? 0 : requested;
+          if (p.getInt("active") != 1 || p.optBoolean("sold_out", false) || qty < 1 || qty > 99)
+            throw new IllegalArgumentException(
+                "Товар закінчився, недоступний або неправильна кількість");
+          items.put(
+              new JSONObject()
+                  .put("id", next(work, "nextItem"))
+                  .put("product_id", p.getInt("id"))
+                  .put("order_id", oid)
+                  .put("name", p.getString("name"))
+                  .put("category", p.getString("category"))
+                  .put("price", charged)
+                  .put("catalog_price", p.getLong("price"))
+                  .put("requested_price", requested)
+                  .put("qty", qty)
+                  .put("route", p.getString("route"))
+                  .put("status", "new")
+                  .put("note", shortText(input.optString("note", ""), 300)));
+          changeStock(p, d.optString("location_id", "cash"), -qty, work.optJSONArray("locations"));
+        }
+        long total = 0;
+        for (int i = 0; i < items.length(); i++) {
+          JSONObject it = items.getJSONObject(i);
+          total += it.getLong("price") * it.getInt("qty");
+        }
+        String guest = shortText(d.optString("guest", ""), 100).trim();
+        if (guest.isEmpty() && location(work.optJSONArray("locations"), d.optString("location_id", "cash")).optBoolean("guest_name_required"))
+          throw new IllegalArgumentException("Вкажіть ім’я гостя");
+        if (d.has("number_guest") && !(d.get("number_guest") instanceof Boolean))
+          throw new IllegalArgumentException("Некоректне налаштування номера гостя");
+        long guestNumber = 0;
+        if (d.optBoolean("number_guest", guest.isEmpty())) {
+          String cashId=d.optString("location_id","cash");
+          JSONObject counters=work.optJSONObject("next_guest_numbers");if(counters==null)counters=new JSONObject();
+          long number = counters.optLong(cashId,"cash".equals(cashId)?work.optLong("next_guest_number",1):1);
+          if (number < 1 || number > 1000000000) throw new IllegalArgumentException("Некоректний номер гостя");
+          guestNumber = number;
+          String suffix = " · №" + number;
+          guest = guest.isEmpty()
+              ? location(work.optJSONArray("locations"), cashId).optString("guest_prefix", "Гість №") + number
+              : shortText(guest, 100 - suffix.length()) + suffix;
+          counters.put(cashId,number+1);work.put("next_guest_numbers",counters);
+          if("cash".equals(cashId))work.put("next_guest_number", number + 1);
+        }
+        if (guest.isEmpty()) guest = "Гість";
+        int sid = deferred ? 0 : work.optInt("active_session", 0);
+        if (!deferred && sid == 0) {
+          sid = createSession(work, "");
+        }
+        JSONObject payment = deferred ? null : orderPayment(d, total, d.optBoolean("gift"));
+        orders.put(
             new JSONObject()
-                .put("id", next(work, "nextItem"))
-                .put("product_id", p.getInt("id"))
-                .put("order_id", oid)
-                .put("name", p.getString("name"))
-                .put("category", p.getString("category"))
-                .put("price", charged)
-                .put("catalog_price", p.getLong("price"))
-                .put("requested_price", requested)
-                .put("qty", qty)
-                .put("route", p.getString("route"))
-                .put("status", "new")
-                .put("note", shortText(input.optString("note", ""), 300)));
-        changeStock(p, d.optString("location_id", "cash"), -qty, work.optJSONArray("locations"));
+                .put("id", oid)
+                .put("request", req)
+                .put("session_id", sid)
+                .put("payment", payment)
+                .put("payment_pending", deferred ? true : null)
+                .put("gift", d.optBoolean("gift", false))
+                .put("comment", shortText(d.optString("comment", ""), 500))
+                .put("guest", guest)
+                .put("place", "")
+                .put("created", now())
+                .put("items", items)
+                .put("events", new JSONArray()));
+        routeOrder(orders.getJSONObject(orders.length() - 1), d, work.optJSONArray("locations"));
+        result = new JSONObject().put("id", oid);
+        if (d.optBoolean("number_guest")) result.put("guest_number", guestNumber);
+        if (deferred) result.put("payment_pending", true);
       }
-      long total = 0;
-      for (int i = 0; i < items.length(); i++) {
-        JSONObject it = items.getJSONObject(i);
-        total += it.getLong("price") * it.getInt("qty");
-      }
-      if (!d.has("cash_given") || !d.has("card_amount"))
-        throw new PaymentError("Вкажіть оплату готівкою або карткою", total);
-      long given = d.getLong("cash_given"), card = d.getLong("card_amount");
-      if (d.optBoolean("gift", false) && (given != 0 || card != 0))
-        throw new IllegalArgumentException("Подарункове замовлення має нульову оплату");
-      if (given < 0 || card < 0 || given > 100000000000L || card > 100000000000L)
-        throw new IllegalArgumentException("Некоректна сума оплати");
-      if (given + card < total)
-        throw new PaymentError(
-            "Недостатня оплата. Не вистачає "
-                + String.format(Locale.US, "%.2f", (total - given - card) / 100.0)
-                + " грн",
-            total - given - card);
-      String guest = shortText(d.optString("guest", ""), 100).trim();
-      if (guest.isEmpty() && location(work.optJSONArray("locations"), d.optString("location_id", "cash")).optBoolean("guest_name_required"))
-        throw new IllegalArgumentException("Вкажіть ім’я гостя");
-      if (d.has("number_guest") && !(d.get("number_guest") instanceof Boolean))
-        throw new IllegalArgumentException("Некоректне налаштування номера гостя");
-      long guestNumber = 0;
-      if (d.optBoolean("number_guest", guest.isEmpty())) {
-        String cashId=d.optString("location_id","cash");
-        JSONObject counters=work.optJSONObject("next_guest_numbers");if(counters==null)counters=new JSONObject();
-        long number = counters.optLong(cashId,"cash".equals(cashId)?work.optLong("next_guest_number",1):1);
-        if (number < 1 || number > 1000000000) throw new IllegalArgumentException("Некоректний номер гостя");
-        guestNumber = number;
-        String suffix = " · №" + number;
-        guest = guest.isEmpty()
-            ? location(work.optJSONArray("locations"), cashId).optString("guest_prefix", "Гість №") + number
-            : shortText(guest, 100 - suffix.length()) + suffix;
-        counters.put(cashId,number+1);work.put("next_guest_numbers",counters);
-        if("cash".equals(cashId))work.put("next_guest_number", number + 1);
-      }
-      if (guest.isEmpty()) guest = "Гість";
-      int sid = work.optInt("active_session", 0);
-      if (sid == 0) {
-        sid = createSession(work, "");
-      }
-      JSONObject payment =
-          new JSONObject()
-              .put("cash_given", given)
-              .put("cash_amount", total - card)
-              .put("card_amount", card)
-              .put("change", given - (total - card))
-              .put("total", total);
-      orders.put(
-          new JSONObject()
-              .put("id", oid)
-              .put("request", req)
-              .put("session_id", sid)
-              .put("payment", payment)
-              .put("gift", d.optBoolean("gift", false))
-              .put("comment", shortText(d.optString("comment", ""), 500))
-              .put("guest", guest)
-              .put("place", "")
-              .put("created", now())
-              .put("items", items)
-              .put("events", new JSONArray()));
-      routeOrder(orders.getJSONObject(orders.length() - 1), d, work.optJSONArray("locations"));
-      result = new JSONObject().put("id", oid);
-      if (d.optBoolean("number_guest")) result.put("guest_number", guestNumber);
     } else if (path.equals("/api/issue")) {
       JSONObject o = find(orders, d.getInt("id"));
       String route = d.getString("route");

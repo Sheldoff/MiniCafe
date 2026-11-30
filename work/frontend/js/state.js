@@ -83,8 +83,16 @@ let payMode = "mixed",
   statsCurrent = null,
   statsRequest = 0;
 
-const orderTotal = () =>
-  giftOrder ? 0 : cart.reduce((sum, p) => sum + p.price * p.qty, 0);
+const orderTotal = () => {
+  const sent = dispatchedOrder();
+  if (sent)
+    return sent.items.reduce(
+      (sum, item) =>
+        sum + (item.status === "cancelled" ? 0 : item.price * item.qty),
+      0,
+    );
+  return giftOrder ? 0 : cart.reduce((sum, p) => sum + p.price * p.qty, 0);
+};
 
 let chosenProducts = new Set(),
   productPress = null,

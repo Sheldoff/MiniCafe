@@ -147,8 +147,30 @@ try {
     (await read("card-payments?location_id=" + extraCash)).payments.length,
     3,
   );
+  const deferred = {
+    ...sale("local-deferred", "Двоетапне замовлення"),
+    card_amount: 0,
+    defer_payment: true,
+  };
+  const sent = await post("order", deferred);
+  assert.equal(sent.payment_pending, true);
+  assert.equal((await post("order", deferred)).id, sent.id);
+  await post("issue", { id: sent.id, route: product.route });
+  const issued = (await read("state")).orders.find((o) => o.id === sent.id);
+  assert.equal(issued.items[0].status, "delivered");
+  assert.equal(issued.payment_pending, true);
+  assert.equal((await read("stats?session=" + sid)).revenue, stats.revenue);
+  const settle = {
+    request: deferred.request,
+    settle_payment: true,
+    cash_given: product.price,
+    card_amount: 0,
+  };
+  assert.equal((await post("order", settle)).id, sent.id);
+  assert.equal((await post("order", settle)).id, sent.id);
+  assert.equal((await read("stats?session=" + sid)).revenue, stats.revenue + product.price);
   console.log(
-    "PASS local D1 anonymous numbering: concurrent/retried requests, names, failures, required setting, state and backup",
+    "PASS local D1 numbering and deferred settlement: issue before payment, idempotent settlement, accurate revenue",
   );
 } finally {
   await post("restore", original);

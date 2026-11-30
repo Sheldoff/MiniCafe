@@ -28,7 +28,7 @@ post = async function (path, input) {
   return result;
 };
 function cloudEnterGuestCode() {
-  if (busy || view !== "cash") return;
+  if (busy || cashOrderLocked() || view !== "cash") return;
   closeOrderDialog(true);
   const box = document.createElement("div");
   box.id = "orderDialog";
@@ -92,6 +92,7 @@ function cloudEnterGuestCode() {
         ? window.crypto.randomUUID()
         : String(Date.now()) + "-" + Math.random().toString(36).slice(2);
       cloudImportedCodes.set(draft, { code, draft });
+      renderPaidCheckout();
       chosenProducts.clear();
       closeOrderDialog();
       drawCart();
@@ -111,6 +112,7 @@ function cloudEnterGuestCode() {
 // Pending drafts remain visible until their atomic payment redemption.
 const pendingCodeDialog = cloudEnterGuestCode;
 cloudEnterGuestCode = function () {
+  if (busy || cashOrderLocked() || view !== "cash") return;
   pendingCodeDialog();
   const box = document.querySelector("#orderDialog");
   if (!box) return;

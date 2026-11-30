@@ -148,9 +148,8 @@ function discountSettingsMarkup() {
     "Напої",
     "Їжа",
     ...(data.products || []).map((item) => item.category),
-    ...discounts.keys(),
   ]);
-  return `<section class="checkout-discount-settings"><h2>Знижки в касі</h2><form onsubmit="event.preventDefault();saveCheckoutDiscount(this)"><label for="checkoutDiscount">Загальна знижка, %</label><div class="checkout-discount-fields"><input id="checkoutDiscount" name="discount" type="number" inputmode="numeric" required min="1" max="100" step="1" value="${checkoutDiscount()}"><button type="submit">Зберегти загальну</button></div></form><p class="muted">Ціна після знижки округлюється вгору до 5 грн. Знижка категорії має пріоритет над загальною.</p><form id="categoryDiscountForm" onsubmit="event.preventDefault();setCategoryDiscount(this)"><label for="checkoutDiscountCategory">Категорія</label><select id="checkoutDiscountCategory" name="category">${[
+  return `<section class="checkout-discount-settings"><h2>Знижки в касі</h2><form onsubmit="event.preventDefault();saveCheckoutDiscount(this)"><label for="checkoutDiscount">Загальна знижка, %</label><div class="checkout-discount-fields"><input id="checkoutDiscount" name="discount" type="number" inputmode="numeric" required min="1" max="100" step="1" value="${checkoutDiscount()}"><button type="submit">Зберегти загальну</button></div></form><p class="muted">Ціна після знижки округлюється вгору до 5 грн. Знижка категорії має пріоритет над загальною.</p><button type="button" onclick="openCategoryDiscount()">Нова знижка</button><form id="categoryDiscountForm" hidden onsubmit="event.preventDefault();setCategoryDiscount(this)"><label for="checkoutDiscountCategory">Категорія</label><select id="checkoutDiscountCategory" name="category">${[
     ...categories,
   ]
     .filter(Boolean)
@@ -169,7 +168,15 @@ function setCategoryDiscount(form) {
   saveCategoryDiscounts(discounts);
 }
 
+function openCategoryDiscount() {
+  const form = document.querySelector("#categoryDiscountForm");
+  form.reset();
+  form.hidden = false;
+  form.elements.category.focus();
+}
+
 function editCategoryDiscount(category) {
+  openCategoryDiscount();
   const form = document.querySelector("#categoryDiscountForm");
   form.elements.category.value = category;
   form.elements.percent.value = checkoutCategoryDiscounts().get(category);

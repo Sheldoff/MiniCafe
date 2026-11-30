@@ -1458,3 +1458,47 @@ textarea {
     display: none;
   }
 }
+
+.checkout-send-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.checkout-send-row[hidden],
+#dispatchCheckout[hidden],
+#dispatchSimpleCheckout[hidden],
+#categoryDiscountForm[hidden] {
+  display: none;
+}
+#dispatchCheckout {
+  display: grid;
+  min-width: 48px;
+  place-items: center;
+}
+.checkout-send-row #send {
+  width: 100%;
+}
+.cash-tender-field {
+  position: relative;
+}
+#cashSuggestions {
+  position: absolute;
+  inset: 100% 0 auto auto;
+  min-width: 80px;
+  z-index: 4;
+  display: grid;
+  padding: 5px;
+  gap: 3px;
+  background: var(--raised);
+}
+#cashSuggestions[hidden] {
+  display: none;
+}
+.checkout-keypad [data-checkout-key="erase"] svg {
+  display: block;
+  margin-inline: auto;
+}
+#pendingCheckoutList:not([hidden]) {
+  display: grid;
+  gap: 5px;
+}
