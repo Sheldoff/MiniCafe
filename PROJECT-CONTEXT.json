@@ -1,7 +1,7 @@
 {
   "application": "МініКафе",
-  "version": "3.63",
-  "android_version_code": 75,
+  "version": "3.64",
+  "android_version_code": 76,
   "purpose": "Каса, окремі черги напоїв і їжі, гнучке меню, статистика/PDF, калькулятор, резервні копії",
   "entry_document": "START-HERE-UA.md",
   "human_prompt": "NEXT-CHAT-PROMPT-UA.txt",
@@ -26,6 +26,7 @@
     "delivery": "Тільки видача їжі"
   },
   "latest_requested_changes": [
+    "Classic checkout default, inline checkout warnings and single-session deletion beside PDF",
     "Split dispatch and settlement, classic cash suggestions, expression keypad and separate category discount form",
     "Simplified checkout keypad with digits, subtotal accumulation, clear, and a column of banknote presets",
     "Cash tender before items, denomination minus controls, categorized discounts, paid receipt hold, and opt-in receipt numbering",
@@ -81,7 +82,7 @@
       "status": "active",
       "entry": "apps/local-android/README.md",
       "sources": "work/android",
-      "version": "3.63"
+      "version": "3.64"
     },
     "online": {
       "status": "telegram_auth_deployed",
@@ -92,7 +93,7 @@
       "sources": "apps/online/src",
       "database": "D1 minicafe-db",
       "deploy_docs": "apps/online/DEPLOY-UA.md",
-      "version": "0.30.0"
+      "version": "0.31.0"
     },
     "windows": {
       "status": "frozen",

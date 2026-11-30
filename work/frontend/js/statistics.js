@@ -50,7 +50,11 @@ async function statistics() {
   if (!hasServerState) return;
   let sessions = data.sessions || [],
     current = data.active_session || 0;
-  if (!statsSelection)
+  if (
+    !statsSelection ||
+    (!statsSelection.startsWith("day:") &&
+      !sessions.some((s) => String(s.id) === statsSelection))
+  )
     statsSelection = current
       ? String(current)
       : sessions.length
@@ -140,10 +144,10 @@ async function statistics() {
     if (serial !== statsRequest || view !== "history" || statsTab !== "report")
       return;
     statsCurrent = report;
+    const deletable = selectedSession || sessions.find((s) => s.id === current);
     replaceStatistics(
       reportMarkup(report) +
-        `<div class="report-actions"><p>Підсумки обраного періоду</p><button class="primary" aria-label="Завантажити статистику PDF" onclick="exportStatistics()">${settingsIconSvgs.download}Завантажити PDF</button></div>` +
-        `<details class="stats-maintenance"><summary>Керування історією</summary><p class="muted">Очищення видалить усю статистику, а не лише обраний період.</p><button class="remove" onclick="clearStatistics()">Повністю очистити статистику</button></details>`,
+        `<div class="report-actions"><p>Підсумки обраного періоду</p><div class="report-action-buttons"><button class="primary" aria-label="Завантажити статистику PDF" onclick="exportStatistics()">${settingsIconSvgs.download}Завантажити PDF</button>${deletable ? `<button class="remove" onclick="deleteStatisticsSession(${deletable.id}, this)">Видалити поточну сесію</button>` : ""}</div></div>`,
     );
   } catch (e) {
     if (serial === statsRequest && view === "history" && statsTab === "report")
@@ -222,21 +226,28 @@ async function endSession() {
   }
 }
 
-async function clearStatistics() {
+async function deleteStatisticsSession(id, button) {
+  const session = (data.sessions || []).find((entry) => entry.id === id);
+  if (!session || button.disabled) return;
   if (
     !confirm(
-      "Повністю видалити історію та звіти ВСІХ сесій? Меню й невидані замовлення збережуться. Спочатку завантажте потрібні PDF. Відновлення можливе лише з резервної копії.",
+      "Видалити сесію «" +
+        session.name +
+        "» та її звіт? Невидані замовлення залишаться на видачі.",
     )
   )
     return;
+  button.disabled = true;
   try {
-    await post("stats/clear", { confirm: true });
-    statsSelection = "day:" + localDay();
+    await post("session/delete", { id, confirm: true });
+    if (statsSelection === String(id)) statsSelection = "day:" + localDay();
     historyPage = 0;
-    statistics();
-    toast("Статистику очищено");
-  } catch (e) {
-    toast(e.message);
+    if (view === "history") statistics();
+    toast("Сесію видалено");
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
   }
 }
 

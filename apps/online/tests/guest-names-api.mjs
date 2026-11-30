@@ -169,6 +169,23 @@ try {
   assert.equal((await post("order", settle)).id, sent.id);
   assert.equal((await post("order", settle)).id, sent.id);
   assert.equal((await read("stats?session=" + sid)).revenue, stats.revenue + product.price);
+  await post("session/end", {});
+  const finished = await post("order", sale("session-delete-finished", "Готово"));
+  const queued = await post("order", sale("session-delete-queued", "У черзі"));
+  await post("issue", { id: finished.id, route: product.route });
+  const deleteId = (await read("state")).active_session;
+  await post("session/delete", { id: deleteId }, 400);
+  await post("session/delete", { id: deleteId, confirm: true }, 403, {
+    ...owner,
+    Cookie: "__Host-minicafe_session=" + "3".repeat(64),
+  });
+  await post("session/delete", { id: deleteId, confirm: true });
+  const remaining = await read("state");
+  assert.equal(remaining.active_session, 0);
+  assert.equal(remaining.sessions.some((entry) => entry.id === deleteId), false);
+  assert.equal(remaining.orders.some((entry) => entry.id === finished.id), false);
+  assert.equal(remaining.orders.find((entry) => entry.id === queued.id).stats_cleared, true);
+  assert.equal((await read("stats?session=" + sid)).revenue, stats.revenue + product.price);
   console.log(
     "PASS local D1 numbering and deferred settlement: issue before payment, idempotent settlement, accurate revenue",
   );
