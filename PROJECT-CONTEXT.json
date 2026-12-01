@@ -1,7 +1,7 @@
 {
   "application": "МініКафе",
   "version": "3.65",
-  ""android_version_code": 77,
+  "android_version_code": 77,
   "purpose": "Каса, окремі черги напоїв і їжі, гнучке меню, статистика/PDF, калькулятор, резервні копії",
   "entry_document": "START-HERE-UA.md",
   "human_prompt": "NEXT-CHAT-PROMPT-UA.txt",
@@ -25,7 +25,7 @@
     "bar": "Тільки бариста",
     "delivery": "Тільки видача їжі"
   },
-  ""latest_requested_changes": [
+  "latest_requested_changes": [
     "Session selector for the online dashboard and persistent visitor directory with totals, editing and cashier name suggestions",
     "Classic checkout default, inline checkout warnings and single-session deletion beside PDF",
     "Split dispatch and settlement, classic cash suggestions, expression keypad and separate category discount form",
