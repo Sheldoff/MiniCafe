@@ -17,6 +17,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
     await p.goto(base + "/?key=" + key + "#cash");
     await p.locator('[data-product="1"]').tap();
     await p.locator("#cartTab").tap();
+    await p.locator(".cash-swiping").waitFor({ state: "detached" });
     await p.locator("#guest").fill("Тест");
     await p.evaluate(() => {
       window.keptMenu = document.querySelector(".cash-switch button");
