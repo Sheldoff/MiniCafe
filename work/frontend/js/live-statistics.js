@@ -23,7 +23,11 @@ function liveStatisticsMarkup(r, error = "") {
       minute: "2-digit",
       second: "2-digit",
     });
-  return `<section class="live-dashboard"><p class="live-status ${error ? "is-stale" : ""}" role="status">${error ? esc(error) : "Оновлено: "}${at} · кожні 15 с</p>${minuteTimeline(l)}${interactiveAnalytics(r)}</section>`;
+  const status =
+    r.session_id === data.active_session
+      ? "Оновлено: " + at + " · кожні 15 с"
+      : "Завершена сесія";
+  return `<section class="live-dashboard"><p class="live-status ${error ? "is-stale" : ""}" role="status">${error ? esc(error) : status}</p>${minuteTimeline(l)}${interactiveAnalytics(r)}</section>`;
 }
 async function liveStatistics(current, serial) {
   clearTimeout(liveStatsTimer);
@@ -50,7 +54,7 @@ async function liveStatistics(current, serial) {
         serial !== statsRequest ||
         view !== "history" ||
         statsTab !== "online" ||
-        current !== data.active_session
+        String(current) !== statsSelection
       )
         return;
       liveStatsLast = { current, r };
@@ -82,7 +86,12 @@ async function liveStatistics(current, serial) {
       clearTimeout(timeout);
     }
   }
-  if (serial === statsRequest && view === "history" && statsTab === "online")
+  if (
+    current === data.active_session &&
+    serial === statsRequest &&
+    view === "history" &&
+    statsTab === "online"
+  )
     liveStatsTimer = setTimeout(() => {
       if (
         view === "history" &&

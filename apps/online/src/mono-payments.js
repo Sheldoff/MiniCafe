@@ -7,7 +7,7 @@ import {
   rateLimit,
 } from "./auth.js";
 import { fail, mutate } from "./domain.js";
-import { load, commit } from "./storage.js";
+import { loadVisitorDirectory, load, commit } from "./storage.js";
 
 export const monoEnabled = (env) =>
   !!(env.MONO_TOKEN && env.MONO_JAR_ID && env.MONO_JAR_URL);
@@ -90,6 +90,7 @@ export async function fulfillPayment(env, row) {
       "SELECT data FROM orders WHERE request=?",
       ["mono-" + row.id],
     );
+    before.visitors = await loadVisitorDirectory(env.DB, before);
     const after = structuredClone(before),
       data = JSON.parse(row.data);
     let result;

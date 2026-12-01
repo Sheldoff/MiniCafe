@@ -195,6 +195,26 @@ export function restoreData(before, input) {
   }
   d.active_session ||= 0;
   d.issue_undo = {}; // Old undo entries are intentionally invalidated by full database replacement.
+  if (d.visitors !== undefined) {
+    if (!Array.isArray(d.visitors)) fail("Некоректний список відвідувачів");
+    const names = new Set();
+    for (const visitor of d.visitors) {
+      string(visitor.name, 100);
+      const key = visitor.name.trim().toLowerCase();
+      if (!key || names.has(key)) fail("Некоректне ім’я відвідувача");
+      names.add(key);
+      integer(visitor.spent, 0, Number.MAX_SAFE_INTEGER);
+      if (
+        visitor.cash_locations !== undefined &&
+        (!Array.isArray(visitor.cash_locations) ||
+          visitor.cash_locations.some(
+            (id) =>
+              typeof id !== "string" || !/^(cash|loc-[a-f0-9]{32})$/.test(id),
+          ))
+      )
+        fail("Некоректні каси відвідувача");
+    }
+  }
   d.versions = Object.fromEntries(
     Object.entries(before.versions).map(([k, v]) => [k, v + 1]),
   );
@@ -207,6 +227,7 @@ export function restoreData(before, input) {
       "online_payment_enabled",
       "next_guest_number",
       "next_guest_numbers",
+      "visitors",
       "nextProduct",
       "nextOrder",
       "nextItem",

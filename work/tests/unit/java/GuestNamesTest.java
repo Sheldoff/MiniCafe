@@ -48,6 +48,20 @@ public class GuestNamesTest {
   check(s.mutate("/api/order", settle).getInt("id") == deferredId, "Payment retry duplicated the order");
   JSONObject paid = s.state().getJSONArray("orders").getJSONObject(0);
   check(!paid.optBoolean("payment_pending") && paid.has("payment"), "Payment missing after settlement");
+  s.mutate("/api/visitor/rename", new JSONObject().put("name", "Олена").put("new_name", "Олена К."));
+  s.mutate("/api/stats/clear", new JSONObject().put("confirm", true));
+  s = new CafeStore(file);
+  JSONArray directory = s.state().getJSONArray("visitors");
+  long spent = 0;
+  for (int i = 0; i < directory.length(); i++) {
+    JSONObject row = directory.getJSONObject(i);
+    if (row.getString("name").equals("Олена К.")) spent = row.getLong("spent");
+  }
+  check(spent == paid.getJSONObject("payment").getLong("total") * 2, "Visitor total changed across sessions or a retry");
+  s.mutate("/api/visitor/delete", new JSONObject().put("name", "Олена К."));
+  directory = s.state().getJSONArray("visitors");
+  for (int i = 0; i < directory.length(); i++)
+    check(!directory.getJSONObject(i).getString("name").equals("Олена К."), "Deleted visitor remained");
   System.out.println("PASS anonymous guest sequence, named sales, atomic failures/retries, restart and required cash setting");
  }
 }

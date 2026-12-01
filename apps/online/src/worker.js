@@ -1,7 +1,20 @@
 import { locationById, inLocation } from "./locations.js";
 import { paymentRoutes, syncMono } from "./mono-payments.js";
-import { mutate, report, selected, undoAvailable, fail } from "./domain.js";
-import { load, commit, mutationQuery, prepareImages } from "./storage.js";
+import {
+  mutate,
+  report,
+  selected,
+  undoAvailable,
+  fail,
+  tracksVisitors,
+} from "./domain.js";
+import {
+  load,
+  commit,
+  mutationQuery,
+  prepareImages,
+  loadVisitorDirectory,
+} from "./storage.js";
 import { restoreData } from "./restore.js";
 import { normalizePhone } from "./phone.js";
 import { menuTransfer } from "./menu-transfer.js";
@@ -57,6 +70,8 @@ const writes = new Set([
   "session/rename",
   "session/end",
   "session/delete",
+  "visitor/rename",
+  "visitor/delete",
   "expenses",
   "expenses/update",
   "calculate-menu",
@@ -315,6 +330,19 @@ async function handle(request, env, ctx) {
           {
             locations: d.locations || [],
             online_payment_enabled: d.online_payment_enabled !== false,
+            visitors: ["admin", "cash", "service"].includes(user.role)
+              ? (await loadVisitorDirectory(env.DB, d))
+                  .filter(
+                    (row) =>
+                      !user.location ||
+                      row.cash_locations?.includes(user.location),
+                  )
+                  .map((row) =>
+                    user.role === "admin"
+                      ? { name: row.name, spent: row.spent }
+                      : { name: row.name },
+                  )
+              : [],
             next_guest_number: d.next_guest_number || 1,
             next_guest_numbers: d.next_guest_numbers || {},
             versions: d.versions,
@@ -593,6 +621,8 @@ async function handle(request, env, ctx) {
       )
         return json({ error: "Інша видача" }, 403);
     }
+    if (tracksVisitors(path))
+      before.visitors = await loadVisitorDirectory(env.DB, before);
     const after =
       path === "restore" ? restoreData(before, input) : structuredClone(before);
     const existingOrder =

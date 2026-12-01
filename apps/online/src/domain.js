@@ -139,12 +139,88 @@ export function undoAvailable(d, route) {
     ),
   );
 }
+const visitorKey = (name) => name.trim().toLowerCase();
+
+function visitorName(order, locations) {
+  if (typeof order.visitor_name === "string") return order.visitor_name;
+  const guest = (order.guest || "").trim();
+  if (!guest || guest === "Гість") return "";
+  const prefixes = [
+    "Гість №",
+    ...locations
+      .map((l) => l.guest_prefix)
+      .filter((p) => typeof p === "string"),
+  ];
+  if (
+    prefixes.some(
+      (prefix) =>
+        guest.startsWith(prefix.trimStart()) &&
+        /^\d+$/.test(guest.slice(prefix.trimStart().length)),
+    )
+  )
+    return "";
+  return guest.replace(/ · №\d+$/, "");
+}
+
+function addVisitor(rows, name, amount, location = "cash") {
+  if (!name || !Number.isSafeInteger(amount) || amount <= 0) return;
+  const key = visitorKey(name);
+  const visitor = rows.find((row) => visitorKey(row.name) === key);
+  if (visitor) {
+    visitor.spent += amount;
+    visitor.cash_locations ||= [];
+    if (!visitor.cash_locations.includes(location))
+      visitor.cash_locations.push(location);
+  } else rows.push({ name, spent: amount, cash_locations: [location] });
+}
+
+export function visitorDirectory(d) {
+  if (Array.isArray(d.visitors)) return d.visitors;
+  const rows = [];
+  for (const order of d.orders || [])
+    if (!order.gift && !order.payment_pending)
+      addVisitor(
+        rows,
+        visitorName(order, d.locations || []),
+        order.payment?.total,
+        order.cash_location || "cash",
+      );
+  return rows;
+}
+
+export function tracksVisitors(path) {
+  return [
+    "order",
+    "session/delete",
+    "stats/clear",
+    "visitor/rename",
+    "visitor/delete",
+  ].includes(path);
+}
+
 export function mutate(d, path, input) {
   const p = d.products,
     orders = d.orders;
   let result = { ok: true };
   const changed = new Set();
-  if (path === "product") {
+  if (tracksVisitors(path)) d.visitors = visitorDirectory(d);
+  if (path === "visitor/rename" || path === "visitor/delete") {
+    const key = visitorKey(text(input.name, 100, true));
+    const index = d.visitors.findIndex((row) => visitorKey(row.name) === key);
+    if (index < 0) fail("Відвідувача не знайдено");
+    if (path === "visitor/delete") d.visitors.splice(index, 1);
+    else {
+      const name = text(input.new_name, 100, true);
+      if (
+        d.visitors.some(
+          (row, i) => i !== index && visitorKey(row.name) === visitorKey(name),
+        )
+      )
+        fail("Таке ім’я вже є");
+      d.visitors[index].name = name;
+    }
+    changed.add("visitors");
+  } else if (path === "product") {
     let product = input.id
       ? find(p, integer(input.id, 1))
       : { id: d.nextProduct++, sold_out: false };
@@ -277,6 +353,13 @@ export function mutate(d, path, input) {
         0,
       );
       existing.payment = orderPayment(input, total, existing.gift);
+      if (!existing.gift)
+        addVisitor(
+          d.visitors,
+          visitorName(existing, d.locations || []),
+          total,
+          existing.cash_location || "cash",
+        );
       existing.session_id = d.active_session || session(d);
       existing.paid_at = now();
       delete existing.payment_pending;
@@ -337,6 +420,9 @@ export function mutate(d, path, input) {
     const cashId = input.location_id || "cash",
       cashier = locationById(d.locations || [], cashId);
     let guest = text(input.guest || "", 100);
+    const namedVisitor = guest;
+    if (payment && !input.gift)
+      addVisitor(d.visitors, namedVisitor, total, input.location_id || "cash");
     if (
       !guest &&
       locationById(d.locations || [], input.location_id || "cash")
@@ -373,6 +459,7 @@ export function mutate(d, path, input) {
       session_id: sid,
       created: now(),
       guest,
+      visitor_name: namedVisitor,
       gift: !!input.gift,
       comment: text(input.comment || "", 500),
       place: "",
@@ -738,7 +825,11 @@ export function report(d, params) {
       1000
     : 0;
   if (params.get("live") === "1")
-    r.live = liveSession(orders, sid === d.active_session);
+    r.live = liveSession(
+      orders,
+      sid === d.active_session,
+      d.sessions.find((entry) => entry.id === sid)?.ended,
+    );
   r.categories = [...category.values()];
   r.drinks = [...drinks.values()];
   r.food = [...food.values()];

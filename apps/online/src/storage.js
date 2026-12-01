@@ -1,5 +1,5 @@
 import { undoKey } from "./locations.js";
-import { fail, pending } from "./domain.js";
+import { fail, pending, visitorDirectory } from "./domain.js";
 
 export async function load(
   db,
@@ -28,6 +28,19 @@ export async function load(
     ...(includeImages ? { _images: results[5].results } : {}),
   };
 }
+export async function loadVisitorDirectory(db, state) {
+  if (Array.isArray(state.visitors)) return state.visitors;
+  const { results } = await db
+    .prepare(
+      "SELECT data FROM orders WHERE json_extract(data,'$.payment.total')>0",
+    )
+    .all();
+  return visitorDirectory({
+    ...state,
+    orders: results.map((row) => JSON.parse(row.data)),
+  });
+}
+
 export function mutationQuery(path, input, meta) {
   if (["card-payment/hide", "transaction/hide"].includes(path))
     return ["SELECT data FROM orders WHERE id=?", [input.id]];
