@@ -181,8 +181,12 @@ function showVisitorSuggestions() {
 }
 
 function closeVisitorSuggestions(event) {
-  if (!event.currentTarget.contains(event.relatedTarget))
-    document.querySelector("#visitorSuggestions").hidden = true;
+  const entry = event.currentTarget;
+  // Let the browser finish the tap that moved focus before hiding the popup.
+  setTimeout(() => {
+    if (!entry.contains(document.activeElement))
+      entry.querySelector("#visitorSuggestions").hidden = true;
+  }, 150);
 }
 
 function chooseVisitor(name) {
