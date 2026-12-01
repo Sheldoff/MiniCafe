@@ -1,3 +1,5 @@
+const statisticsTabs = ["orders", "report", "online", "visitors"];
+
 async function setItemStatus(id, status) {
   try {
     await post("status", { id, status });
@@ -33,10 +35,7 @@ function statsFilter(value) {
 let statsTabDirection = 1;
 function statsTabChange(tab) {
   statsTabDirection =
-    ["orders", "report", "online"].indexOf(tab) >=
-    ["orders", "report", "online"].indexOf(statsTab)
-      ? 1
-      : -1;
+    statisticsTabs.indexOf(tab) >= statisticsTabs.indexOf(statsTab) ? 1 : -1;
   statsTab = tab;
   statistics();
 }
@@ -60,21 +59,28 @@ async function statistics() {
       : sessions.length
         ? String(sessions[sessions.length - 1].id)
         : "day:" + localDay();
+  const online = statsTab === "online";
+  if (online && statsSelection.startsWith("day:"))
+    statsSelection = current
+      ? String(current)
+      : sessions.length
+        ? String(sessions.at(-1).id)
+        : statsSelection;
   let today = "day:" + localDay(),
     serial = ++statsRequest;
   ++historyRequest;
   if (!document.querySelector("#statisticsContent"))
     document.querySelector("#main").innerHTML =
-      `<div class="stats-tabs" role="group" aria-label="Вигляд статистики"><button onclick="statsTabChange('orders')">Замовлення</button><button onclick="statsTabChange('report')">Звіт</button><button onclick="statsTabChange('online')">Онлайн</button></div><div class="stats-top">${statisticsHeading(current)}</div><div class="stats-select"><label class="stats-period"><select aria-label="Період статистики" onchange="statsFilter(this.value)"></select></label><form id="sessionNameForm" class="session-name-form"><label class="session-name-hidden">Назва сесії<input id="sessionName" maxlength="100" required autocomplete="off"></label><button type="submit" aria-label="Редагувати назву сесії" onclick="event.preventDefault();editSessionName()">✎</button></form><button class="stats-end-session" onclick="endSession()">Завершити сесію</button></div><div id="statisticsContent"><div class="stats-initial" aria-label="Завантаження статистики"></div></div>`;
+      `<div class="stats-tabs" role="group" aria-label="Вигляд статистики"><button onclick="statsTabChange('orders')">Замовлення</button><button onclick="statsTabChange('report')">Звіт</button><button onclick="statsTabChange('online')">Онлайн</button><button onclick="statsTabChange('visitors')">Відвідувачі</button></div><div class="stats-top">${statisticsHeading(current)}</div><div class="stats-select"><label class="stats-period"><select aria-label="Період статистики" onchange="statsFilter(this.value)"></select></label><form id="sessionNameForm" class="session-name-form"><label class="session-name-hidden">Назва сесії<input id="sessionName" maxlength="100" required autocomplete="off"></label><button type="submit" aria-label="Редагувати назву сесії" onclick="event.preventDefault();editSessionName()">✎</button></form><button class="stats-end-session" onclick="endSession()">Завершити сесію</button></div><div id="statisticsContent"><div class="stats-initial" aria-label="Завантаження статистики"></div></div>`;
   let header = document.querySelector(".stats-top");
   if (header.dataset.current !== String(current)) {
     header.innerHTML = statisticsHeading(current);
     header.dataset.current = String(current);
   }
   let select = document.querySelector(".stats-select select"),
-    signature = JSON.stringify(sessions) + today;
+    signature = JSON.stringify(sessions) + today + online;
   if (select.dataset.signature !== signature) {
-    select.innerHTML = `<option value="${today}">Сьогодні · ${localDay()}</option>${[
+    select.innerHTML = `${online ? "" : `<option value="${today}">Сьогодні · ${localDay()}</option>`}${[
       ...sessions,
     ]
       .reverse()
@@ -89,7 +95,7 @@ async function statistics() {
   const selectedSession = sessions.find((s) => String(s.id) === statsSelection),
     nameForm = document.querySelector("#sessionNameForm"),
     nameField = document.querySelector("#sessionName");
-  nameForm.hidden = !selectedSession;
+  nameForm.hidden = online || !selectedSession;
   if (
     selectedSession &&
     (nameField.dataset.session !== String(selectedSession.id) ||
@@ -115,11 +121,12 @@ async function statistics() {
       b.disabled = false;
     }
   };
-  document.querySelector(".stats-end-session").hidden = !current;
-  select.disabled = statsTab === "online";
-  document.querySelector(".stats-select").hidden = statsTab === "online";
+  document.querySelector(".stats-end-session").hidden = online || !current;
+  select.disabled = online && !sessions.length;
+  document.querySelector(".stats-select").hidden =
+    statsTab === "visitors" || (online && !sessions.length);
   document.querySelectorAll(".stats-tabs button").forEach((button, i) => {
-    let selected = ["orders", "report", "online"][i] === statsTab;
+    let selected = statisticsTabs[i] === statsTab;
     button.classList.toggle("selected", selected);
     button.setAttribute("aria-pressed", String(selected));
   });
@@ -127,7 +134,11 @@ async function statistics() {
   content.classList.add("stats-loading");
   content.setAttribute("aria-busy", "true");
   if (statsTab === "online") {
-    liveStatistics(current, serial);
+    liveStatistics(selectedSession?.id || 0, serial);
+    return;
+  }
+  if (statsTab === "visitors") {
+    renderVisitorDirectory();
     return;
   }
   if (statsTab === "orders") {
@@ -462,4 +473,60 @@ function replaceStatistics(html) {
     box
       .querySelectorAll(".report-finances .metric b")
       .forEach((e, i) => highlightAmount(e, before[i]));
+}
+
+function renderVisitorDirectory() {
+  const rows = [...(data.visitors || [])].sort((a, b) =>
+    a.name.localeCompare(b.name, "uk"),
+  );
+  replaceStatistics(
+    `<section class="panel visitor-list" aria-label="Відвідувачі">${
+      rows.length
+        ? rows
+            .map(
+              ({ name, spent }) =>
+                `<div class="visitor-list-row"><span class="visitor-list-name">${esc(name)}</span><strong>${money(spent)}</strong><button type="button" data-visitor-name="${esc(name)}" aria-label="Змінити ім’я ${esc(name)}" onclick="renameVisitor(this.dataset.visitorName)">✎</button><button type="button" data-visitor-name="${esc(name)}" aria-label="Видалити ім’я ${esc(name)}" onclick="deleteVisitor(this.dataset.visitorName)">×</button></div>`,
+            )
+            .join("")
+        : '<p class="muted">Відвідувачі з’являться після покупок з іменем.</p>'
+    }</section>`,
+  );
+}
+
+function renameVisitor(name) {
+  closeOrderDialog(true);
+  const box = document.createElement("div");
+  box.id = "orderDialog";
+  box.className = "order-dialog";
+  box.innerHTML = `<form class="order-dialog-card" role="dialog" aria-modal="true" aria-label="Змінити ім’я відвідувача"><h2>Змінити ім’я</h2><label>Ім’я<input name="visitor" required maxlength="100" autocomplete="off" value="${esc(name)}"></label><div class="row"><button type="button" onclick="closeOrderDialog()">Скасувати</button><button class="primary" type="submit">Зберегти</button></div></form>`;
+  document.body.appendChild(box);
+  openOrderDialog(box);
+  const form = box.querySelector("form");
+  form.elements.visitor.focus();
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await post("visitor/rename", {
+        name,
+        new_name: form.elements.visitor.value,
+      });
+      closeOrderDialog();
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+async function deleteVisitor(name) {
+  if (!confirm("Видалити «" + name + "» зі списку відвідувачів?")) return;
+  try {
+    await post("visitor/delete", { name });
+  } catch (error) {
+    toast(error.message);
+  }
 }

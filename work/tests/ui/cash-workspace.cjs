@@ -244,7 +244,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await swipe(-170);
       await page.waitForFunction(() => statsTab === "online");
       await page.locator(".order-timeline").waitFor();
-      assert(await page.locator(".stats-select").isHidden());
+      assert(await page.locator(".stats-select").isVisible());
       assert.equal(
         await page.locator(".live-toolbar button,.live-toolbar h2").count(),
         0,

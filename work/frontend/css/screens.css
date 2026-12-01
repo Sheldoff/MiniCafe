@@ -1519,3 +1519,24 @@ textarea {
 .checkout-send-row:has(#dispatchCheckout[hidden]) {
   grid-template-columns: 1fr;
 }
+
+.guest-name-entry {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.guest-name-entry #guest {
+  width: 100%;
+}
+
+#visitorSuggestions:not([hidden]) {
+  display: grid;
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 7;
+  padding: 5px;
+  background: var(--raised);
+  max-height: 190px;
+  overflow: auto;
+}

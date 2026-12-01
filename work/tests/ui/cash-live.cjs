@@ -249,7 +249,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           .getAttribute("aria-pressed"),
         "true",
       );
-      assert(await page.locator(".stats-select select").isDisabled());
+      assert(await page.locator(".stats-select select").isEnabled());
       const count = await page.evaluate(() => liveStatsLast.r.order_count);
       await post("order", {
         request: "live-update-" + name,
@@ -367,10 +367,22 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         change("history");
         statsTabChange("online");
       });
-      await page
-        .getByRole("heading", { name: "Немає відкритої сесії", exact: true })
-        .waitFor();
-      assert.equal(await page.locator(".live-dashboard").count(), 0);
+      await page.locator(".live-status").getByText("Завершена сесія").waitFor();
+      const previousSession = await page
+        .locator(".stats-select select")
+        .inputValue();
+      const next = await post("session/start", { name: "Нова зміна" });
+      await page.evaluate(() => refresh(true));
+      await page.locator(".stats-select select").selectOption(String(next.id));
+      await page.waitForFunction(
+        (id) => liveStatsLast?.current === id,
+        next.id,
+      );
+      await page.locator(".stats-select select").selectOption(previousSession);
+      await page.waitForFunction(
+        (id) => liveStatsLast?.current === id,
+        Number(previousSession),
+      );
       const denied = await context.request.get(
         url + "/api/stats?session=1&live=1",
         {

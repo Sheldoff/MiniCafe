@@ -123,7 +123,13 @@ public final class AccessControl {
     if ("admin".equals(role)) return state;
     state.remove("additional_expenses");
     state.remove("sessions");
-    if ("cash".equals(role) || "service".equals(role)) return state;
+    if ("cash".equals(role) || "service".equals(role)) {
+      JSONArray directory = state.getJSONArray("visitors"), names = new JSONArray();
+      for (int i = 0; i < directory.length(); i++)
+        names.put(new JSONObject().put("name", directory.getJSONObject(i).getString("name")));
+      return state.put("visitors", names);
+    }
+    state.remove("visitors");
     String route = "bar".equals(role) ? "bar" : "instant";
     JSONArray products = state.getJSONArray("products"),
         orders = state.getJSONArray("orders"),

@@ -230,6 +230,15 @@ public final class CafeStats {
     }
     if (session != null && session == data.optInt("active_session", 0))
       end = System.currentTimeMillis();
+    else if (session != null) {
+      JSONArray sessions = data.optJSONArray("sessions");
+      if (sessions != null)
+        for (int i = 0; i < sessions.length(); i++) {
+          JSONObject entry = sessions.getJSONObject(i);
+          String ended = entry.optString("ended", "");
+          if (entry.optInt("id") == session && !ended.isEmpty()) end = Math.max(end, utc(ended));
+        }
+    }
     long interval = 31536000;
     for (long n : new long[] {900, 3600, 21600, 86400, 604800, 2592000})
       if (chosen.length() == 0 || (double) (end - start) / (n * 1000) <= 48) {
@@ -307,7 +316,7 @@ public final class CafeStats {
     }
     return new JSONObject()
         .put("events",events)
-        .put("generated_at", iso.format(new Date()))
+        .put("generated_at", iso.format(end > 0 ? new Date(end) : new Date()))
         .put("interval_seconds", interval)
         .put("timeline", timeline)
         .put("cashiers", sources)

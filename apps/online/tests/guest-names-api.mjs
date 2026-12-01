@@ -186,6 +186,16 @@ try {
   assert.equal(remaining.orders.some((entry) => entry.id === finished.id), false);
   assert.equal(remaining.orders.find((entry) => entry.id === queued.id).stats_cleared, true);
   assert.equal((await read("stats?session=" + sid)).revenue, stats.revenue + product.price);
+  const visitorName = "Двоетапне замовлення";
+  const spent = (await read("state")).visitors.find((row) => row.name === visitorName).spent;
+  assert(spent >= product.price);
+  await post("visitor/rename", { name: visitorName, new_name: "Постійний відвідувач" });
+  await post("stats/clear", { confirm: true });
+  assert.equal((await read("state")).visitors.find((row) => row.name === "Постійний відвідувач").spent, spent);
+  const staff = await read("state", { Cookie: "__Host-minicafe_session=" + "3".repeat(64) });
+  assert.deepEqual(staff.visitors.find((row) => row.name === "Постійний відвідувач"), { name: "Постійний відвідувач" });
+  await post("visitor/delete", { name: "Постійний відвідувач" });
+  assert.equal((await read("state")).visitors.some((row) => row.name === "Постійний відвідувач"), false);
   console.log(
     "PASS local D1 numbering and deferred settlement: issue before payment, idempotent settlement, accurate revenue",
   );

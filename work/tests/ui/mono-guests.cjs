@@ -44,6 +44,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       const fixture = structuredClone(original);
       Object.assign(fixture, {
         orders: [],
+        visitors: [],
         sessions: [],
         locations: [],
         calculator_expenses: [],
@@ -98,6 +99,33 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       assert.equal(await page.evaluate(() => data.next_guest_number), 1);
       await sale("", "Гість №1", true);
       await sale("Олена", "Олена");
+      await page.evaluate(() => {
+        change("history");
+        statsTabChange("visitors");
+      });
+      const visitor = page
+        .locator(".visitor-list-row")
+        .filter({ hasText: "Олена" });
+      await visitor.waitFor();
+      assert.equal(
+        await visitor.locator("strong").textContent(),
+        await page.evaluate(
+          (pid) => money(data.products.find((p) => p.id === pid).price),
+          pid,
+        ),
+      );
+      await visitor.getByRole("button", { name: "Змінити ім’я Олена" }).click();
+      await page.locator('#orderDialog input[name="visitor"]').fill("Олена К.");
+      await page.locator('#orderDialog [type="submit"]').click();
+      await page.locator("#orderDialog").waitFor({ state: "detached" });
+      await page.evaluate(() => change("cash"));
+      if (await page.locator("#cartTab").isVisible())
+        await page.locator("#cartTab").click();
+      await page.locator("#guest").fill("Олен");
+      await page.getByRole("button", { name: "Олена К.", exact: true }).click();
+      assert.equal(await page.locator("#guest").inputValue(), "Олена К.");
+      await page.locator("#guest").fill("");
+
       assert.equal(
         await page.locator("#numberGuest").getAttribute("title"),
         "Наступний номер: Гість №2",
@@ -239,7 +267,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         );
         await page.locator(".stats-tabs button").nth(2).click();
         await page.locator(".live-dashboard").waitFor();
-        assert(await page.locator(".stats-select").isHidden());
+        assert(await page.locator(".stats-select").isVisible());
         await page.locator(".stats-tabs button").nth(0).click();
         assert(await page.locator(".stats-select").isVisible());
         for (const width of [320, 390, 768, 1440]) {

@@ -1,8 +1,10 @@
 import { itemDestinations } from "./locations.js";
-export function liveSession(orders, active = false) {
+export function liveSession(orders, active = false, ended = "") {
   const time = (s) => Date.parse(s.replace(" ", "T") + "Z");
   const moments = orders.map((o) => time(o.created));
-  const end = active ? Date.now() : Math.max(0, ...moments);
+  const end = active
+    ? Date.now()
+    : Math.max(time(ended || "") || 0, ...moments);
   const start = moments.length ? Math.min(...moments) : end;
   const interval =
     [900, 3600, 21600, 86400, 604800, 2592000].find(
@@ -82,7 +84,7 @@ export function liveSession(orders, active = false) {
           status: i.status,
         })),
       })),
-    generated_at: new Date().toISOString(),
+    generated_at: new Date(end || Date.now()).toISOString(),
     interval_seconds: interval,
     timeline,
     cashiers: [...cashiers.values()],

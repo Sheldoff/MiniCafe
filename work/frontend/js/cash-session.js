@@ -197,7 +197,7 @@ document.addEventListener(
       performance.now() - g.started > 1200
     )
       return;
-    const tabs = ["orders", "report", "online"],
+    const tabs = statisticsTabs,
       n = tabs.indexOf(g.tab) + (dx < 0 ? 1 : -1);
     if (n >= 0 && n < tabs.length) statsTabChange(tabs[n]);
   },

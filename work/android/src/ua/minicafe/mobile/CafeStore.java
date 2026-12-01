@@ -262,6 +262,17 @@ public final class CafeStore {
   }
 
   private static void validate(JSONObject d) throws Exception {
+    if (d.has("visitors")) {
+      JSONArray rows = d.getJSONArray("visitors");
+      Set<String> names = new HashSet<>();
+      for (int i = 0; i < rows.length(); i++) {
+        JSONObject row = rows.getJSONObject(i);
+        String name = row.getString("name").trim();
+        if (name.isEmpty() || name.length() > 100 || !names.add(name.toLowerCase(Locale.ROOT)))
+          throw new IllegalArgumentException("Некоректне ім’я відвідувача");
+        exactNumber(row, "spent", 0, 9007199254740991L);
+      }
+    }
     if (d.has("next_guest_number")) exactNumber(d, "next_guest_number", 1, 1000000001);
     if (d.has("next_guest_numbers")) {
       JSONObject counters = d.getJSONObject("next_guest_numbers");
@@ -678,6 +689,46 @@ public final class CafeStore {
     return rows;
   }
 
+  private static String visitorName(JSONObject order, JSONArray locations) throws Exception {
+    if (order.has("visitor_name")) return order.getString("visitor_name");
+    String guest = order.optString("guest", "").trim();
+    if (guest.equals("Гість") || guest.matches("Гість №[0-9]+")) return "";
+    if (locations != null) {
+      for (int i = 0; i < locations.length(); i++) {
+        JSONObject location = locations.getJSONObject(i);
+        if (!location.has("guest_prefix")) continue;
+        String prefix = location.getString("guest_prefix").replaceFirst("^\\s+", "");
+        if (guest.startsWith(prefix) && guest.substring(prefix.length()).matches("[0-9]+"))
+          return "";
+      }
+    }
+    return guest.replaceFirst(" · №[0-9]+$", "");
+  }
+
+  private static void addVisitor(JSONArray rows, String name, long amount) throws Exception {
+    if (name.isEmpty() || amount <= 0) return;
+    for (int i = 0; i < rows.length(); i++) {
+      JSONObject visitor = rows.getJSONObject(i);
+      if (visitor.getString("name").equalsIgnoreCase(name)) {
+        visitor.put("spent", Math.addExact(visitor.getLong("spent"), amount));
+        return;
+      }
+    }
+    rows.put(new JSONObject().put("name", name).put("spent", amount));
+  }
+
+  private static JSONArray visitorDirectory(JSONObject source) throws Exception {
+    JSONArray stored = source.optJSONArray("visitors");
+    if (stored != null) return stored;
+    JSONArray rows = new JSONArray(), orders = source.getJSONArray("orders");
+    for (int i = 0; i < orders.length(); i++) {
+      JSONObject order = orders.getJSONObject(i), payment = order.optJSONObject("payment");
+      if (payment != null && !order.optBoolean("gift") && !order.optBoolean("payment_pending"))
+        addVisitor(rows, visitorName(order, source.optJSONArray("locations")), payment.optLong("total"));
+    }
+    return rows;
+  }
+
   public synchronized JSONObject state() throws Exception {
     JSONArray ps = new JSONArray(),
         os = new JSONArray(),
@@ -725,6 +776,7 @@ public final class CafeStore {
                 ? new JSONArray()
                 : new JSONArray(data.getJSONArray("locations").toString()))
         .put("online_payment_enabled", data.optBoolean("online_payment_enabled", true))
+        .put("visitors", visitorDirectory(data))
         .put("next_guest_number", data.optLong("next_guest_number", 1))
         .put("next_guest_numbers", data.optJSONObject("next_guest_numbers") == null ? new JSONObject() : new JSONObject(data.getJSONObject("next_guest_numbers").toString()))
         .put("products", ps)
@@ -1345,6 +1397,9 @@ public final class CafeStore {
 
   public synchronized JSONObject mutate(String path, JSONObject d) throws Exception {
     JSONObject work = new JSONObject(data.toString()), result = new JSONObject().put("ok", true);
+    if (Arrays.asList("/api/order", "/api/session/delete", "/api/stats/clear",
+        "/api/visitor/rename", "/api/visitor/delete").contains(path))
+      work.put("visitors", visitorDirectory(work));
     JSONArray ps = work.getJSONArray("products"), orders = work.getJSONArray("orders");
     if (path.equals("/api/location/save")) {
       JSONArray locations = work.optJSONArray("locations");
@@ -1415,6 +1470,23 @@ public final class CafeStore {
       if (sid > 0) {
         find(work.getJSONArray("sessions"), sid).put("ended", now());
         work.put("active_session", 0).put("require_session_start", false);
+      }
+    } else if (path.equals("/api/visitor/rename") || path.equals("/api/visitor/delete")) {
+      JSONArray visitors = work.getJSONArray("visitors");
+      String name = d.getString("name").trim();
+      int index = -1;
+      for (int i = 0; i < visitors.length(); i++)
+        if (visitors.getJSONObject(i).getString("name").equalsIgnoreCase(name)) index = i;
+      if (index < 0) throw new IllegalArgumentException("Відвідувача не знайдено");
+      if (path.equals("/api/visitor/delete")) visitors.remove(index);
+      else {
+        String newName = d.getString("new_name").trim();
+        if (newName.isEmpty() || newName.length() > 100)
+          throw new IllegalArgumentException("Перевірте ім’я");
+        for (int i = 0; i < visitors.length(); i++)
+          if (i != index && visitors.getJSONObject(i).getString("name").equalsIgnoreCase(newName))
+            throw new IllegalArgumentException("Таке ім’я вже є");
+        visitors.getJSONObject(index).put("name", newName);
       }
     } else if (path.equals("/api/session/delete")) {
       if (!Boolean.TRUE.equals(d.opt("confirm")))
@@ -1745,6 +1817,8 @@ public final class CafeStore {
           total += item.getLong("price") * item.getInt("qty");
         }
         existing.put("payment", orderPayment(d, total, existing.optBoolean("gift")));
+        if (!existing.optBoolean("gift"))
+          addVisitor(work.getJSONArray("visitors"), visitorName(existing, work.optJSONArray("locations")), total);
         int sessionId = work.optInt("active_session", 0);
         if (sessionId == 0) sessionId = createSession(work, "");
         existing.put("session_id", sessionId).put("paid_at", now());
@@ -1809,6 +1883,7 @@ public final class CafeStore {
           total += it.getLong("price") * it.getInt("qty");
         }
         String guest = shortText(d.optString("guest", ""), 100).trim();
+        String namedVisitor = guest;
         if (guest.isEmpty() && location(work.optJSONArray("locations"), d.optString("location_id", "cash")).optBoolean("guest_name_required"))
           throw new IllegalArgumentException("Вкажіть ім’я гостя");
         if (d.has("number_guest") && !(d.get("number_guest") instanceof Boolean))
@@ -1833,6 +1908,8 @@ public final class CafeStore {
           sid = createSession(work, "");
         }
         JSONObject payment = deferred ? null : orderPayment(d, total, d.optBoolean("gift"));
+        if (payment != null && !d.optBoolean("gift"))
+          addVisitor(work.getJSONArray("visitors"), namedVisitor, total);
         orders.put(
             new JSONObject()
                 .put("id", oid)
@@ -1843,6 +1920,7 @@ public final class CafeStore {
                 .put("gift", d.optBoolean("gift", false))
                 .put("comment", shortText(d.optString("comment", ""), 500))
                 .put("guest", guest)
+                .put("visitor_name", namedVisitor)
                 .put("place", "")
                 .put("created", now())
                 .put("items", items)
@@ -2011,6 +2089,7 @@ public final class CafeStore {
         || path.equals("/api/transaction/hide")
         || path.equals("/api/card-payment/hide")
         || path.equals("/api/session/delete")
+        || path.startsWith("/api/visitor/")
         || path.equals("/api/stats/clear")) domains.add("orders");
     if (path.contains("session") || path.equals("/api/order") || path.equals("/api/stats/clear"))
       domains.add("sessions");
