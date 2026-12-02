@@ -543,5 +543,5 @@
 }
 #statisticsContent .discount-row,
 .cart-compact.discount-row {
-  background: color-mix(in srgb, var(--accent) 17%, var(--raised));
+  background: var(--warning-bg);
 }
