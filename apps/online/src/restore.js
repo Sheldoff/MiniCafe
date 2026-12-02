@@ -1,6 +1,6 @@
 import { validateCashStock } from "./cash-stock.js";
 import { validateLocation } from "./locations.js";
-import { fail, integer, validateProduct } from "./domain.js";
+import { fail, integer, validateProduct, visitorAliases } from "./domain.js";
 
 export function restoreData(before, input) {
   if (input.format !== "minicafe-android-1")
@@ -204,6 +204,8 @@ export function restoreData(before, input) {
       if (!key || names.has(key)) fail("Некоректне ім’я відвідувача");
       names.add(key);
       integer(visitor.spent, 0, Number.MAX_SAFE_INTEGER);
+      if (visitor.aliases !== undefined)
+        visitor.aliases = visitorAliases(visitor.aliases);
       if (
         visitor.cash_locations !== undefined &&
         (!Array.isArray(visitor.cash_locations) ||

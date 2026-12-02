@@ -78,7 +78,7 @@ let historyPage = 0,
 let giftOrder = false;
 
 let payMode = "mixed",
-  statsTab = "orders",
+  statsTab = "report",
   statsSelection = "",
   statsCurrent = null,
   statsRequest = 0;

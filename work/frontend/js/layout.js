@@ -52,10 +52,22 @@ window.addEventListener("resize", syncAppLayout);
 window.visualViewport?.addEventListener("resize", syncAppLayout);
 syncAppLayout();
 
+function desktopBack(event) {
+  event.stopPropagation();
+  if (handleAppBack()) return;
+  if (
+    history.state?.cafePreviousView &&
+    history.state.cafePreviousView !== view
+  )
+    history.back();
+  else if (view !== roleView()) change(roleView());
+}
+
 const appLayoutRender = render;
 render = function () {
   const main = document.querySelector("#main"),
     changed = main.dataset.appView !== view;
+  if (changed && view === "history") statsTab = "report";
   appLayoutRender();
   if (changed) main.scrollTop = 0;
   main.dataset.appView = view;

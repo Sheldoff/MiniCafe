@@ -107,7 +107,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         .locator(".visitor-list-row")
         .filter({ hasText: "Олена" });
       await visitor.waitFor();
-      await page.getByRole("button", { name: "Створити відвідувача" }).click();
+      await page.getByRole("button", { name: "Додати" }).click();
       await page
         .locator('#orderDialog input[name="visitor"]')
         .fill("Олена Нова");
@@ -131,17 +131,41 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         .getByRole("button", { name: "Змінити ім’я Олена", exact: true })
         .click();
       await page.locator('#orderDialog input[name="visitor"]').fill("Олена К.");
+      await page
+        .locator('#orderDialog textarea[name="aliases"]')
+        .fill("Леся тестова");
       await page.locator('#orderDialog [type="submit"]').click();
       await page.locator("#orderDialog").waitFor({ state: "detached" });
       await page.evaluate(() => change("cash"));
       if (await page.locator("#cartTab").isVisible())
         await page.locator("#cartTab").click();
+      await page.locator(".cash-swiping").waitFor({ state: "detached" });
+      const suggestions = page.locator("#visitorSuggestions");
+      await suggestions.waitFor({ state: "hidden" });
+      await page.locator("#guest").click();
+      await suggestions.waitFor();
       await page.locator("#guest").fill("Олен");
+      assert.equal(
+        await suggestions.locator(".selected").textContent(),
+        "Олена К.",
+      );
       await page.locator("#guest").press("ArrowDown");
-      await page.locator("#guest").press("ArrowDown");
+      assert.equal(
+        await suggestions.locator(".selected").textContent(),
+        "Олена Нова",
+      );
       await page.locator("#guest").press("ArrowUp");
       await page.locator("#guest").press("Enter");
       assert.equal(await page.locator("#guest").inputValue(), "Олена К.");
+      await page.locator("#guest").fill("Леся");
+      assert.deepEqual(await suggestions.locator("button").allTextContents(), [
+        "Олена К.",
+      ]);
+      await page.locator("#guest").press("Enter");
+      assert.equal(await page.locator("#guest").inputValue(), "Олена К.");
+      await page.locator("#guest").fill("Леся");
+      await page.locator("#guest").blur();
+      await suggestions.waitFor({ state: "hidden" });
       await page.locator("#guest").fill("");
 
       assert.equal(
@@ -209,7 +233,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
               if (
                 !el.getBoundingClientRect().width ||
                 el.closest(
-                  "svg,.appearance-swatches,.location-presets,.location-color,.color-preview,.queue-grid .card,[data-nav-color],.drawer-unit-count",
+                  "svg,.appearance-swatches,.location-presets,.location-color,.color-preview,.queue-grid .card,[data-nav-color],.drawer-unit-count,header[data-stats-cash-header]",
                 ) ||
                 el.matches("img,input[type=color]")
               )

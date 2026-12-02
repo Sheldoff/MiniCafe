@@ -279,6 +279,8 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
     });
     await p.evaluate(() => refresh());
     await p.evaluate(() => change("history"));
+    await p.locator("#reportDocument").waitFor();
+    await p.evaluate(() => statsTabChange("orders"));
     await p.locator(".history-record").first().waitFor();
     await p.evaluate(async () => {
       let count = 0;

@@ -42,7 +42,7 @@ async function body(request) {
 const available = (p) =>
   !!p.active &&
   !p.sold_out &&
-  (p.stock_by_cash
+  (p.stock_by_cash || p.stock_overrides?.cash !== undefined
     ? stockForCash(p) > 0
     : p.stock == null || p.stock_estimated || p.stock > 0);
 export function validateGuestName(value) {
@@ -61,7 +61,12 @@ export function validateGuestName(value) {
 export function publicProducts(rows) {
   return rows
     .map((r) => JSON.parse(r.data))
-    .filter((p) => p.active && (!p.stock_by_cash || stockForCash(p) > 0))
+    .filter(
+      (p) =>
+        p.active &&
+        (!(p.stock_by_cash || p.stock_overrides?.cash !== undefined) ||
+          stockForCash(p) > 0),
+    )
     .map((p) => ({
       id: p.id,
       name: p.name,
@@ -76,7 +81,10 @@ export function publicProducts(rows) {
       price: p.price,
       available: available(p),
       limit:
-        stockForCash(p) != null && (!p.stock_estimated || p.stock_by_cash)
+        stockForCash(p) != null &&
+        (!p.stock_estimated ||
+          p.stock_by_cash ||
+          p.stock_overrides?.cash !== undefined)
           ? Math.max(0, Math.min(99, stockForCash(p)))
           : 99,
     }));

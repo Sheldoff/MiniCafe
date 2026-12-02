@@ -271,6 +271,7 @@ public final class CafeStore {
         if (name.isEmpty() || name.length() > 100 || !names.add(name.toLowerCase(Locale.ROOT)))
           throw new IllegalArgumentException("Некоректне ім’я відвідувача");
         exactNumber(row, "spent", 0, 9007199254740991L);
+        if (row.has("aliases")) visitorAliases(row.getJSONArray("aliases"));
       }
     }
     if (d.has("next_guest_number")) exactNumber(d, "next_guest_number", 1, 1000000001);
@@ -483,6 +484,18 @@ public final class CafeStore {
   }
 
   private static void validateCashStock(JSONObject p, JSONArray rows) throws Exception {
+    if (p.has("stock_overrides")) {
+      JSONObject overrides = p.getJSONObject("stock_overrides");
+      if (!p.isNull("stock") || p.has("stock_by_cash") || overrides.length() > 51)
+        throw new IllegalArgumentException("Некоректний залишок каси");
+      for (Iterator<String> keys = overrides.keys(); keys.hasNext(); ) {
+        String id = keys.next();
+        if (!id.matches("cash|loc-[a-f0-9]{32}") ||
+            (rows != null && !cashIds(rows).contains(id)))
+          throw new IllegalArgumentException("Перевірте касу");
+        exactNumber(overrides, id, 0, 1000000);
+      }
+    }
     if (!p.has("stock_by_cash")) return;
     JSONObject map = p.getJSONObject("stock_by_cash");
     long total = exactNumber(p, "stock", 0, 1000000), sum = 0;
@@ -501,10 +514,19 @@ public final class CafeStore {
   private static Long stockForCash(JSONObject p, String id) throws Exception {
     JSONObject map = p.optJSONObject("stock_by_cash");
     if (map != null) return map.optLong(id, 0);
+    JSONObject overrides = p.optJSONObject("stock_overrides");
+    if (overrides != null && overrides.has(id)) return overrides.getLong(id);
     return p.has("stock") && !p.isNull("stock") ? p.getLong("stock") : null;
   }
 
   private static void reconcileCashStock(JSONObject p, JSONArray rows) throws Exception {
+    JSONObject overrides = p.optJSONObject("stock_overrides");
+    if (overrides != null) {
+      List<String> active = cashIds(rows);
+      for (Iterator<String> keys = overrides.keys(); keys.hasNext(); )
+        if (!active.contains(keys.next())) keys.remove();
+      if (!p.isNull("stock") || overrides.length() == 0) p.remove("stock_overrides");
+    }
     JSONObject old = p.optJSONObject("stock_by_cash");
     if (old == null) return;
     if (!p.has("stock") || p.isNull("stock") || p.getLong("stock") < 0) {
@@ -526,6 +548,13 @@ public final class CafeStore {
 
   private static void changeStock(JSONObject p, String id, long delta, JSONArray rows)
       throws Exception {
+    JSONObject overrides = p.optJSONObject("stock_overrides");
+    if (overrides != null && overrides.has(id)) {
+      long n = overrides.getLong(id) + delta;
+      if (n < 0 || n > 1000000) throw new IllegalArgumentException("Перевірте залишок на цій касі");
+      overrides.put(id, n);
+      return;
+    }
     JSONObject map = p.optJSONObject("stock_by_cash");
     if (map != null) {
       String target = id;
@@ -715,6 +744,19 @@ public final class CafeStore {
       }
     }
     rows.put(new JSONObject().put("name", name).put("spent", amount));
+  }
+
+  private static JSONArray visitorAliases(JSONArray aliases) throws Exception {
+    if (aliases.length() > 20)
+      throw new IllegalArgumentException("Вкажіть до 20 варіантів імені");
+    Set<String> unique = new LinkedHashSet<>();
+    for (int i = 0; i < aliases.length(); i++) {
+      Object value = aliases.get(i);
+      if (!(value instanceof String) || ((String) value).trim().isEmpty() || ((String) value).trim().length() > 100)
+        throw new IllegalArgumentException("Перевірте варіант імені");
+      unique.add(((String) value).trim());
+    }
+    return new JSONArray(unique);
   }
 
   private static JSONArray visitorDirectory(JSONObject source) throws Exception {
@@ -1236,11 +1278,13 @@ public final class CafeStore {
     if (enabled)
       for (int i = 0; i < ps.length(); i++) {
         JSONObject p = ps.getJSONObject(i);
-        if (p.optInt("active", 1) != 1 || (p.has("stock_by_cash") && stockForCash(p, "cash") <= 0))
+        boolean localStock = p.has("stock_by_cash") ||
+            (p.optJSONObject("stock_overrides") != null && p.getJSONObject("stock_overrides").has("cash"));
+        if (p.optInt("active", 1) != 1 || (localStock && stockForCash(p, "cash") <= 0))
           continue;
         int limit =
             stockForCash(p, "cash") != null
-                    && (!p.optBoolean("stock_estimated") || p.has("stock_by_cash"))
+                    && (!p.optBoolean("stock_estimated") || localStock)
                 ? (int) Math.max(0, Math.min(99, stockForCash(p, "cash")))
                 : 99;
         rows.put(
@@ -1479,7 +1523,10 @@ public final class CafeStore {
       for (int i = 0; i < visitors.length(); i++)
         if (visitors.getJSONObject(i).getString("name").equalsIgnoreCase(name))
           throw new IllegalArgumentException("Таке ім’я вже є");
-      visitors.put(new JSONObject().put("name", name).put("spent", 0).put("cash_locations", new JSONArray(cashIds(work.optJSONArray("locations")))));
+      JSONObject visitor = new JSONObject().put("name", name).put("spent", 0)
+          .put("cash_locations", new JSONArray(cashIds(work.optJSONArray("locations"))));
+      if (d.has("aliases")) visitor.put("aliases", visitorAliases(d.getJSONArray("aliases")));
+      visitors.put(visitor);
     } else if (path.equals("/api/visitor/rename") || path.equals("/api/visitor/delete")) {
       JSONArray visitors = work.getJSONArray("visitors");
       String name = d.getString("name").trim();
@@ -1495,7 +1542,8 @@ public final class CafeStore {
         for (int i = 0; i < visitors.length(); i++)
           if (i != index && visitors.getJSONObject(i).getString("name").equalsIgnoreCase(newName))
             throw new IllegalArgumentException("Таке ім’я вже є");
-        visitors.getJSONObject(index).put("name", newName);
+        JSONObject visitor = visitors.getJSONObject(index).put("name", newName);
+        if (d.has("aliases")) visitor.put("aliases", visitorAliases(d.getJSONArray("aliases")));
       }
     } else if (path.equals("/api/session/delete")) {
       if (!Boolean.TRUE.equals(d.opt("confirm")))
@@ -1733,17 +1781,19 @@ public final class CafeStore {
         if (!java.util.Objects.equals(current, previous))
           throw new IllegalArgumentException("Залишок змінився. Відкрийте список повторно.");
         JSONObject allocation = product.optJSONObject("stock_by_cash");
-        if (ids.size() > 1 || allocation != null) {
-          if (allocation == null) {
-            throw new IllegalArgumentException("Спочатку розподіліть залишок між касами в меню");
-          }
+        if (allocation != null) {
           allocation.put(cash, count);
           long total = 0;
           for (Iterator<String> keys = allocation.keys(); keys.hasNext(); )
             total += allocation.getLong(keys.next());
           product.put("stock", total);
-          validateCashStock(product, locations);
-        } else product.put("stock", count);
+        } else if (product.isNull("stock")) {
+          JSONObject overrides = product.optJSONObject("stock_overrides");
+          if (overrides == null) overrides = new JSONObject();
+          product.put("stock_overrides", overrides.put(cash, count));
+        } else if (ids.size() == 1) product.put("stock", count);
+        else throw new IllegalArgumentException("Спочатку розподіліть залишок між касами в меню");
+        validateCashStock(product, locations);
       }
     } else if (path.equals("/api/product")) {
       JSONObject p;
@@ -1783,6 +1833,7 @@ public final class CafeStore {
           p.put("stock", stock);
         }
       }
+      if (!p.isNull("stock")) p.remove("stock_overrides");
       if (d.has("stock_by_cash")) {
         if (d.isNull("stock_by_cash")) p.remove("stock_by_cash");
         else {
@@ -2079,8 +2130,7 @@ public final class CafeStore {
               for (int k = 0; k < ps.length(); k++) {
                 JSONObject product = ps.getJSONObject(k);
                 if (product.getInt("id") == it.optInt("product_id", 0)
-                    && product.has("stock")
-                    && !product.isNull("stock")) {
+                    && stockForCash(product, o.optString("cash_location", "cash")) != null) {
                   changeStock(
                       product,
                       o.optString("cash_location", "cash"),

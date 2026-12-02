@@ -169,7 +169,17 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         await page.locator(".card-payment-row b").innerText(),
         "Гість №1",
       );
+      const cashHeader = await page
+        .locator("header")
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
       await page.evaluate(() => change("history"));
+      await page.locator("#reportDocument").waitFor();
+      assert.equal(
+        await page
+          .locator("header")
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
+        cashHeader,
+      );
       await page.locator("#sessionNameForm button").click();
       await page.locator("#editSessionTitle").fill("Вечірня зміна");
       await page.locator("#orderDialog button.primary").click();
@@ -232,10 +242,6 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { dx, dy, selector, edge },
         );
-      await swipe(170);
-      await page.waitForFunction(() => statsTab === "visitors");
-      await swipe(170);
-      await page.waitForFunction(() => statsTab === "report");
       await page.locator("#reportDocument").waitFor();
       await swipe(10, 150);
       assert.equal(await page.evaluate(() => statsTab), "report");

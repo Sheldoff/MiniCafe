@@ -81,7 +81,7 @@ function cloudEnterGuestCode() {
           !p ||
           productUnavailable(p) ||
           (productCashStock(p) != null &&
-            (!p.stock_estimated || p.stock_by_cash) &&
+            (!p.stock_estimated || productStockIsLocal(p)) &&
             item.qty > productCashStock(p))
         )
           throw Error("Наявність змінилася. Перевірте меню.");
