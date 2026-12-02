@@ -232,7 +232,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { dx, dy, selector, edge },
         );
-      await swipe(-170);
+      await swipe(170);
+      await page.waitForFunction(() => statsTab === "visitors");
+      await swipe(170);
       await page.waitForFunction(() => statsTab === "report");
       await page.locator("#reportDocument").waitFor();
       await swipe(10, 150);
@@ -241,6 +243,10 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       assert.equal(await page.evaluate(() => statsTab), "report");
       await swipe(-170, 0, ".stats-heading h2", true);
       assert.equal(await page.evaluate(() => statsTab), "report");
+      await swipe(-170);
+      await page.waitForFunction(() => statsTab === "visitors");
+      await swipe(-170);
+      await page.waitForFunction(() => statsTab === "orders");
       await swipe(-170);
       await page.waitForFunction(() => statsTab === "online");
       await page.locator(".order-timeline").waitFor();
@@ -308,8 +314,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
             ".png",
         ),
       });
-      await swipe(170);
-      await page.waitForFunction(() => statsTab === "report");
+      await page.evaluate(() => statsTabChange("report"));
       if (online) {
         let hidden = false;
         await page.route("**/api/payments/history**", (route) => {
@@ -340,30 +345,33 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await page.evaluate(() => change("server"));
       assert.equal(await page.locator(".settings-panel > h2").count(), 0);
       await page.evaluate(() => change("transactions"));
-      await page.locator(".transaction-row").first().waitFor();
+      await page.locator("#bankPaymentHistory").waitFor();
+      assert.equal(await page.locator("[data-transaction]").count(), 0);
       if (online) {
         await page.locator("[data-payment-hide]").click();
         await page.waitForFunction(
           () => !document.querySelector("[data-payment-hide]"),
         );
       }
-      await page.locator("[data-transaction] button").first().click();
-      await page.waitForFunction(
-        () => document.querySelectorAll("[data-transaction]").length === 3,
-      );
-      const before = await read("stats?session=" + backup.active_session);
-      await page.locator("#clearTransactions").click();
-      await page.waitForFunction(
-        () => !document.querySelector("[data-transaction]"),
-      );
-      assert.equal(
-        (await read("stats?session=" + backup.active_session)).revenue,
-        before.revenue,
-      );
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.evaluate(() => change("history"));
+      await page.evaluate(() => {
+        change("history");
+        statsTabChange("orders");
+      });
       await swipe(-170);
       await page.waitForFunction(() => statsTab === "online");
+      await post("session/delete", {
+        id: backup.active_session,
+        confirm: true,
+      });
+      for (const scope of ["cash", cash]) {
+        const remaining = await read("card-payments?location_id=" + scope);
+        assert.equal(
+          remaining.payments.length,
+          0,
+          "Видалена сесія не має оплат на жодній касі",
+        );
+      }
       assert.deepEqual(errors, []);
       console.log(
         "PASS " +

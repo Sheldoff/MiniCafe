@@ -29,7 +29,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await page.waitForFunction(
         () => typeof hasServerState !== "undefined" && hasServerState,
       );
-      await page.locator(".stats-tabs button").nth(1).click();
+      await page.locator(".stats-tabs button").nth(0).click();
       await page.locator("#reportDocument").waitFor();
       await page.waitForFunction(
         () => !document.querySelector(".stats-content-ghost"),
@@ -75,7 +75,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
             assert.equal(
               await page
                 .locator(".stats-tabs button")
-                .nth(1)
+                .nth(0)
                 .getAttribute("aria-pressed"),
               "true",
             );
@@ -102,7 +102,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           exact: true,
         })
         .waitFor({ state: "visible" });
-      await page.locator(".stats-tabs button").nth(0).click();
+      await page.locator(".stats-tabs button").nth(2).click();
       await page.locator(".page-controls").waitFor();
       await page.waitForFunction(
         () => !document.querySelector(".stats-content-ghost"),
@@ -110,7 +110,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       assert.equal(
         await page
           .locator(".stats-tabs button")
-          .nth(0)
+          .nth(2)
           .getAttribute("aria-pressed"),
         "true",
       );

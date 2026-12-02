@@ -92,11 +92,12 @@ public final class AccessControl {
   public boolean writeAllowed(String role, String path, JSONObject body) {
     if ("admin".equals(role)) return true;
     if ("cash".equals(role))
-      return path.equals("/api/order") || path.equals("/api/card-payment/hide");
+      return path.equals("/api/order") || path.equals("/api/card-payment/hide") || path.equals("/api/cash-stock/update");
     if ("service".equals(role))
       return Arrays.asList(
                   "/api/order",
                   "/api/card-payment/hide",
+                  "/api/cash-stock/update",
                   "/api/issue",
                   "/api/issue-unit",
                   "/api/issue-item",
@@ -105,6 +106,7 @@ public final class AccessControl {
               .contains(path)
           && (path.equals("/api/order")
               || path.equals("/api/card-payment/hide")
+              || path.equals("/api/cash-stock/update")
               || path.equals("/api/availability")
               || Arrays.asList("bar", "instant").contains(body.optString("route")));
     String route = "bar".equals(role) ? "bar" : "instant";

@@ -299,7 +299,7 @@ async function rowStates(page, selector, reports, label) {
     await p.locator(".history-record summary").first().click();
     await p.waitForTimeout(350);
     reports.push({ view: "history", ...(await contrast(p)) });
-    await p.locator(".stats-tabs button").nth(1).click();
+    await p.locator("[onclick=\"statsTabChange('report')\"]").click();
     await p.locator("#reportDocument").waitFor();
     await p.waitForTimeout(400);
     assert((await p.evaluate(() => statsMotion.length)) > 0);

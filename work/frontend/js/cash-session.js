@@ -43,24 +43,6 @@ function bindLocationColor() {
       );
     };
 }
-async function clearTransactions(button) {
-  if (
-    !confirm(
-      "Очистити історію транзакцій? Замовлення, оплати та фінансові підсумки збережуться.",
-    )
-  )
-    return;
-  button.disabled = true;
-  try {
-    if (window.CafeCloud) await post("payments/history/clear", {});
-    await post("transaction/clear", {});
-    await transactionsPage();
-    toast("Історію очищено");
-  } catch (error) {
-    toast(error.message);
-    if (button.isConnected) button.disabled = false;
-  }
-}
 function orderTimeline(live) {
   const interval = 300000;
   const end = Math.floor(Date.parse(live.generated_at) / interval) * interval;
@@ -257,6 +239,12 @@ function minuteTimeline(live) {
   const end = Math.floor(Date.parse(live.generated_at) / 60000) * 60000,
     start = end - 59 * 60000;
   const cashes = allLocations().filter((l) => l.kind === "cash");
+  const list = (live.events || [])
+    .filter((e) => {
+      const at = Date.parse(e.created.replace(" ", "T") + "Z");
+      return at >= start && at < end + 60000;
+    })
+    .sort((a, b) => b.created.localeCompare(a.created) || b.id - a.id);
   const time = (t) =>
     new Date(t).toLocaleTimeString("uk-UA", {
       hour: "2-digit",
@@ -278,17 +266,19 @@ function minuteTimeline(live) {
     })
     .join(
       "",
-    )}</div></div><p class="muted">Остання година · крок 1 хв · до 500 останніх чеків. Натисніть позначку для позицій.</p></section>`;
+    )}</div></div><p class="muted">Остання година · крок 1 хв · до 500 останніх чеків. Натисніть позначку для позицій.</p><details class="minute-list"><summary>Замовлення за останню годину списком</summary><ol>${list.map((e) => `<li><b>${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</b> · ${esc(locationInfo(e.cash_location)?.name || "Архівна каса")} · №${e.id} <span>${e.items.map((i) => `${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " (скасовано)" : ""}`).join(", ")}</span></li>`).join("")}</ol>${list.length ? "" : '<p class="muted">Замовлень немає</p>'}</details></section>`;
 }
 
 let analyticsGroup = "cash",
   analyticsMetric = "orders",
   analyticsSource = "all",
+  analyticsView = "bars",
   paymentMetric = "amount";
 function analyticsChanged(key, value) {
   if (key === "group") analyticsGroup = value;
   if (key === "metric") analyticsMetric = value;
   if (key === "source") analyticsSource = value;
+  if (key === "view") analyticsView = value;
   if (key === "payment") paymentMetric = value;
   if (liveStatsLast) replaceStatistics(liveStatisticsMarkup(liveStatsLast.r));
 }
@@ -451,7 +441,13 @@ function interactiveAnalytics(r) {
     )
     .join(
       "",
-    )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за останніми 500 чеками поточної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p>${liveBars("Порівняння", rows, ["amount", "price"].includes(analyticsMetric))}${liveChart("Час і " + { orders: "кількість замовлень", qty: "порції", amount: "сума", price: "ціна порції" }[analyticsMetric], timeRows, analyticsMetric, ["amount", "price"].includes(analyticsMetric), 60)}${liveBars(
+    )}</select><select aria-label="Вигляд порівняння" onchange="analyticsChanged('view',this.value)">${options(
+    [
+      ["bars", "Смуги"],
+      ["pie", "Кругова діаграма"],
+    ],
+    analyticsView,
+  )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за останніми 500 чеками поточної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p>${(analyticsView === "pie" ? livePie : liveBars)("Порівняння", rows, ["amount", "price"].includes(analyticsMetric))}${liveChart("Час і " + { orders: "кількість замовлень", qty: "порції", amount: "сума", price: "ціна порції" }[analyticsMetric], timeRows, analyticsMetric, ["amount", "price"].includes(analyticsMetric), 60)}${liveBars(
     "Напої · порції",
     [...drinkGroups].map(([name, value]) => ({ name, value })),
     false,

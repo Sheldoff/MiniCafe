@@ -1540,3 +1540,55 @@ textarea {
   max-height: 190px;
   overflow: auto;
 }
+
+.checkout-send-row > button {
+  align-self: stretch;
+  min-height: 46px;
+  margin-block: 0;
+}
+#cashSuggestions:not([hidden]) {
+  display: flex;
+  flex-wrap: nowrap;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  overflow-x: auto;
+  right: auto;
+  left: 0;
+}
+#cashSuggestions button {
+  flex: none;
+  padding-inline: 7px;
+}
+#visitorSuggestions button.selected {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.queue-grid [data-order] {
+  position: relative;
+}
+.queue-grid .order-head > .tiny {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+}
+.queue-position {
+  display: inline-block;
+  margin-inline-start: 5px;
+  font-size: 0.75rem;
+  font-weight: normal;
+}
+.category-stock-rows {
+  max-height: min(50vh, 450px);
+  overflow: auto;
+}
+.category-stock-rows label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px;
+  align-items: center;
+  gap: 8px;
+  margin-block: 5px;
+}
+#categories [data-category] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}

@@ -16,6 +16,19 @@ function liveBars(title, rows, currency) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return `<section class="live-card"><h3>${title}</h3>${rows.length ? rows.map((r) => `<div class="live-breakdown"><div><span>${esc(r.name)}</span><b>${currency ? money(r.value) : r.value}</b></div><div class="live-track"><span style="width:${(Math.max(0, r.value) / max) * 100}%;${/^#[a-f0-9]{6}$/i.test(r.color || "") ? "background:" + r.color : ""}"></span></div>${r.hint ? `<small>${esc(r.hint)}</small>` : ""}</div>`).join("") : '<p class="live-empty">Дані з’являться після оформлення замовлень</p>'}</section>`;
 }
+function livePie(title, rows, currency) {
+  const total = rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
+  if (!total) return liveBars(title, rows, currency);
+  let start = 0;
+  const legend = rows.map((row, index) => {
+    const color = `hsl(${(index * 137.508 + 20) % 360} 60% 46%)`;
+    const end = start + (Math.max(0, row.value) / total) * 100;
+    const segment = `${color} ${start}% ${end}%`;
+    start = end;
+    return { segment, row, color };
+  });
+  return `<section class="live-card"><h3>${title}</h3><div class="live-pie" aria-hidden="true" style="background:conic-gradient(${legend.map((entry) => entry.segment).join(",")})"></div><ul class="live-pie-legend">${legend.map(({ row, color }) => `<li><span style="background:${color}" aria-hidden="true"></span>${esc(row.name)} <b>${currency ? money(row.value) : row.value}</b></li>`).join("")}</ul></section>`;
+}
 function liveStatisticsMarkup(r, error = "") {
   const l = r.live,
     at = new Date(l.generated_at).toLocaleTimeString("uk-UA", {

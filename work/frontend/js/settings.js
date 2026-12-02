@@ -351,41 +351,12 @@ async function deleteLocation(id, button) {
     button.disabled = false;
   }
 }
-let transactionCursor = null;
-async function transactionsPage(append = false) {
-  if (!append) {
-    transactionCursor = null;
-    document.querySelector("#main").innerHTML =
-      '<section class="panel settings-page"><h2>Історія транзакцій</h2><div id="bankPaymentHistory"><p class="muted">Історія оплат банки доступна при підключенні до онлайн-сервера.</p></div><h3>Карткові оплати замовлень</h3><div id="transactionRows"></div><button id="transactionMore" hidden onclick="transactionsPage(true)">Показати ще</button><div class="transaction-actions"><button onclick="transactionsPage()">Оновити</button><button class="remove" id="clearTransactions" onclick="clearTransactions(this)">Очистити історію</button></div></section>';
-  }
-  if (!append && typeof window.loadBankPaymentHistory === "function")
-    window.loadBankPaymentHistory();
-  const host = document.querySelector("#transactionRows");
-  if (!host) return;
-  try {
-    const r = await fetch(
-        "/api/transactions" +
-          (transactionCursor ? "?before=" + transactionCursor : ""),
-        { headers: auth },
-      ),
-      j = await r.json();
-    if (!r.ok) throw Error(j.error);
-    if (!host.isConnected) return;
-    host.insertAdjacentHTML(
-      "beforeend",
-      j.payments
-        .map(
-          (p) =>
-            `<div class="transaction-row" data-transaction="${p.id}"><span><b>${esc(p.guest || "Гість")}</b><small>${esc(p.created)}</small></span><strong>${money(p.amount)}</strong><button aria-label="Прибрати транзакцію" onclick="hideTransaction(${p.id},this)">×</button></div>`,
-        )
-        .join("") || (!append ? "<p>Немає карткових оплат</p>" : ""),
-    );
-    transactionCursor = j.next_before;
-    document.querySelector("#transactionMore").hidden = !transactionCursor;
-  } catch (e) {
-    toast(e.message);
-  }
+function transactionsPage() {
+  document.querySelector("#main").innerHTML =
+    '<section class="panel settings-page"><h2>Історія транзакцій</h2><div id="bankPaymentHistory"><p class="muted">Історія оплат банки доступна при підключенні до онлайн-сервера.</p></div></section>';
+  window.loadBankPaymentHistory?.();
 }
+
 async function hideTransaction(id, button) {
   button.disabled = true;
   try {

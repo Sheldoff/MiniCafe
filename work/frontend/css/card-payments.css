@@ -36,15 +36,11 @@
   color: var(--danger, #9c3928);
   background: var(--raised, #eaf0e3);
 }
-#cardPaymentMore {
-  margin-top: 10px;
-  width: 100%;
-}
-
 .card-payment-row > span {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
 }
 .card-payment-row > span > b {

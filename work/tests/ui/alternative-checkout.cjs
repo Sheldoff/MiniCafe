@@ -146,7 +146,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       );
       await page.getByRole("radio", { name: "Каса з введенням" }).check();
       const slow = page.getByRole("checkbox", { name: "Повільний режим" });
-      await slow.check();
+      assert.equal(await slow.count(), 0);
       const discount = page.getByRole("spinbutton", {
         name: "Загальна знижка, %",
       });
@@ -207,7 +207,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       assert.equal(orderBodies[2].number_guest, true);
       assert.equal(
         await page.locator("#send").textContent(),
-        "Завершити замовлення",
+        "Закінчити замовлення",
       );
       await page.locator("#received").click();
       assert.deepEqual(
@@ -227,7 +227,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       assert.equal(await page.locator("#paidCheckoutNotice").count(), 0);
       assert.equal(
         await page.locator("#send").textContent(),
-        "Відправити замовлення",
+        "Закінчити замовлення",
       );
       assert.equal(orderBodies.length, 4);
       assert.equal(await page.evaluate(() => cart.length), 0);
@@ -247,7 +247,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
         Math.ceil((regularPrice * 0.75) / 500) * 500,
       );
       await page.locator("#guest").fill("Мобільний чек");
-      await page.locator("#send").click();
+      await page.locator("#dispatchCheckout").click();
       await page.waitForFunction(() => !busy && !!dispatchedCheckout);
       assert.equal(orderBodies[4].defer_payment, true);
       assert.equal(orderBodies[4].number_guest, false);

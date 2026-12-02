@@ -122,11 +122,12 @@ export function canRead(role, path) {
 }
 export function canWrite(role, path, input) {
   if (role === "admin") return true;
-  if (role === "cash") return ["order", "card-payment/hide"].includes(path);
+  if (role === "cash") return ["order", "card-payment/hide", "cash-stock/update"].includes(path);
   if (role === "service")
     return [
       "order",
       "card-payment/hide",
+      "cash-stock/update",
       "issue",
       "issue-unit",
       "issue-item",

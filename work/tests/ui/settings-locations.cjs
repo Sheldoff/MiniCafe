@@ -260,11 +260,8 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await p.locator(".undo-issue").click();
       await p.locator(`[data-order="${order.id}"]`).waitFor();
       await p.evaluate(() => change("transactions"));
-      await p.locator(`[data-transaction="${order.id}"]`).waitFor();
-      await p.locator(`[data-transaction="${order.id}"] button`).click();
-      await p
-        .locator(`[data-transaction="${order.id}"]`)
-        .waitFor({ state: "detached" });
+      await p.locator("#bankPaymentHistory").waitFor();
+      assert.equal(await p.locator("[data-transaction]").count(), 0);
       await p.evaluate(() => change("menu"));
       await p.locator("#editorToggle").click();
       assert.equal(await p.locator(".product-list-panel").isVisible(), false);

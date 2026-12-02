@@ -116,14 +116,16 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       assert.equal(await page.locator(".product-form-panel h2").count(), 0);
       assert.equal(
         await page.locator('[data-cash-stock="cash"]').inputValue(),
-        "20",
+        "",
       );
       await page.locator('[data-cash-stock="cash"]').fill("7");
+      await page.locator('[data-cash-stock="cash"]').press("Tab");
       assert.equal(
         await page.locator(`[data-cash-stock="${cash2}"]`).inputValue(),
         "13",
       );
       await page.locator(`[data-cash-stock="${cash2}"]`).fill("5");
+      await page.locator(`[data-cash-stock="${cash2}"]`).press("Tab");
       assert.equal(
         await page.locator(`[data-cash-stock="${cash3}"]`).inputValue(),
         "8",
@@ -143,7 +145,11 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       );
       await page.locator(`[data-product-id="${food.id}"]`).click();
       await page.locator('[data-cash-stock="cash"]').fill("0");
-      await page.locator(`[data-cash-stock="${cash2}"]`).fill("12");
+      await page.locator('[data-cash-stock="cash"]').press("Tab");
+      assert.equal(
+        await page.locator(`[data-cash-stock="${cash2}"]`).inputValue(),
+        "12",
+      );
       await page.locator(".editor-save-actions .primary").click();
       await page.waitForFunction(
         (id) =>
@@ -159,6 +165,24 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       assert.equal(
         await page.locator(`[data-product="${food.id}"]`).count(),
         1,
+      );
+      const category = page
+        .locator("#categories [data-category]")
+        .filter({ hasText: food.category })
+        .first();
+      await category.click({ delay: 560 });
+      const stockDialog = page.getByRole("dialog", { name: "Залишки на касі" });
+      await stockDialog.waitFor();
+      await stockDialog.locator(`[data-stock-id="${food.id}"]`).fill("14");
+      await stockDialog.getByRole("button", { name: "Зберегти" }).click();
+      await stockDialog.waitFor({ state: "detached" });
+      assert.deepEqual(
+        (
+          await (
+            await context.request.get(url + "/api/backup", { headers })
+          ).json()
+        ).products.find((p) => p.id === food.id).stock_by_cash,
+        { cash: 0, [cash2]: 14, [cash3]: 8 },
       );
       const mixed = {
         request: "cash-live-mixed-" + name,
@@ -242,10 +266,15 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         statsTabChange("online");
       });
       await page.locator(".live-dashboard").waitFor();
+      await page.locator(".minute-list summary").click();
+      await page.locator(".minute-list ol").waitFor({ state: "visible" });
+      await page.getByLabel("Вигляд порівняння").selectOption("pie");
+      await page.locator(".live-pie").waitFor();
+      await page.getByLabel("Вигляд порівняння").selectOption("bars");
       assert.equal(
         await page
           .locator(".stats-tabs button")
-          .nth(2)
+          .nth(3)
           .getAttribute("aria-pressed"),
         "true",
       );

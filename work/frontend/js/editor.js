@@ -293,6 +293,14 @@ async function saveProduct(e) {
       ? null
       : Number(document.querySelector("#pstock").value);
   d.stock_by_cash = editorCashStockValues();
+  if (
+    d.stock_by_cash &&
+    ![...document.querySelectorAll("[data-cash-stock]")].some(
+      (input) => input.value !== "",
+    )
+  ) {
+    d.stock_by_cash = null;
+  }
   if (d.id && savingForm.dataset.stockBasis)
     d.stock_basis = JSON.parse(savingForm.dataset.stockBasis);
   d.stock_estimated = document.querySelector("#pestimated").checked;

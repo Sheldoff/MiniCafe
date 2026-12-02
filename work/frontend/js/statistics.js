@@ -1,4 +1,4 @@
-const statisticsTabs = ["orders", "report", "online", "visitors"];
+const statisticsTabs = ["report", "visitors", "orders", "online"];
 
 async function setItemStatus(id, status) {
   try {
@@ -71,7 +71,7 @@ async function statistics() {
   ++historyRequest;
   if (!document.querySelector("#statisticsContent"))
     document.querySelector("#main").innerHTML =
-      `<div class="stats-tabs" role="group" aria-label="Вигляд статистики"><button onclick="statsTabChange('orders')">Замовлення</button><button onclick="statsTabChange('report')">Звіт</button><button onclick="statsTabChange('online')">Онлайн</button><button onclick="statsTabChange('visitors')">Відвідувачі</button></div><div class="stats-top">${statisticsHeading(current)}</div><div class="stats-select"><label class="stats-period"><select aria-label="Період статистики" onchange="statsFilter(this.value)"></select></label><form id="sessionNameForm" class="session-name-form"><label class="session-name-hidden">Назва сесії<input id="sessionName" maxlength="100" required autocomplete="off"></label><button type="submit" aria-label="Редагувати назву сесії" onclick="event.preventDefault();editSessionName()">✎</button></form><button class="stats-end-session" onclick="endSession()">Завершити сесію</button></div><div id="statisticsContent"><div class="stats-initial" aria-label="Завантаження статистики"></div></div>`;
+      `<div class="stats-tabs" role="group" aria-label="Вигляд статистики"><button onclick="statsTabChange('report')">Звіт</button><button onclick="statsTabChange('visitors')">Відвідувачі</button><button onclick="statsTabChange('orders')">Замовлення</button><button onclick="statsTabChange('online')">Онлайн</button></div><div class="stats-top">${statisticsHeading(current)}</div><div class="stats-select"><label class="stats-period"><select aria-label="Період статистики" onchange="statsFilter(this.value)"></select></label><form id="sessionNameForm" class="session-name-form"><label class="session-name-hidden">Назва сесії<input id="sessionName" maxlength="100" required autocomplete="off"></label><button type="submit" aria-label="Редагувати назву сесії" onclick="event.preventDefault();editSessionName()">✎</button></form><button class="stats-end-session" onclick="endSession()">Завершити сесію</button></div><div id="statisticsContent"><div class="stats-initial" aria-label="Завантаження статистики"></div></div>`;
   let header = document.querySelector(".stats-top");
   if (header.dataset.current !== String(current)) {
     header.innerHTML = statisticsHeading(current);
@@ -197,7 +197,7 @@ async function historyCompact() {
 
 function renderHistoryCompact(orders, total, hasNext) {
   replaceStatistics(
-    `<div class="stats-history-heading"><h3>Історія замовлень</h3><span>${total} усього</span></div><div class="history-compact">${orders.length ? orders.map((o) => `<details class="history-record" data-history-order="${o.id}"><summary><span class="history-id">№${o.id}</span><span class="grow"><b>${esc(o.guest || "Гість")}${o.gift ? " · 🎁" : ""}</b><small>${new Date(o.created.replace(" ", "T") + "Z").toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small></span><b>${money(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</b></summary><div class="history-body">${o.payment ? `<p class="tiny">Готівка: ${money(o.payment.cash_amount)} · Картка: ${money(o.payment.card_amount)} · Решта: ${money(o.payment.change)}</p>` : '<p class="tiny">Тип оплати до оновлення не записувався</p>'}${o.comment ? `<div class="order-note">${esc(o.comment)}</div>` : ""}${o.items.map((i) => `<div class="history-item"><span class="grow">${i.qty} × ${esc(i.name)}<small>${i.route === "bar" ? "Напій" : "Їжа"} · ${labels[i.status]}${i.note ? " · " + esc(i.note) : ""}</small></span><b>${money(i.price * i.qty)}</b>${!["delivered", "cancelled"].includes(i.status) ? `<button class="remove" onclick="cancelItem(${i.id})">Скасувати</button>` : `<button class="tiny" onclick="setItemStatus(${i.id},'new')">Повернути</button>`}</div>`).join("")}</div></details>`).join("") : '<div class="panel">За цей період замовлень немає</div>'}</div><div class="row page-controls" role="navigation" aria-label="Сторінки історії"><button onclick="historyPage--;historyCompact()" ${historyPage === 0 ? "disabled" : ""}>← Назад</button><span>Сторінка ${historyPage + 1} · Усього ${total}</span><button onclick="historyPage++;historyCompact()" ${hasNext ? "" : "disabled"}>Далі →</button></div>`,
+    `<div class="stats-history-heading"><h3>Історія замовлень</h3><span>${total} усього</span></div><div class="history-compact">${orders.length ? orders.map((o) => `<details class="history-record ${o.gift || o.items.some((item) => item.catalog_price > item.price) ? "discount-row" : ""}" data-history-order="${o.id}"><summary><span class="history-id">№${o.id}</span><span class="grow"><b>${esc(o.guest || "Гість")}${o.gift ? " · 🎁" : ""}</b><small>${new Date(o.created.replace(" ", "T") + "Z").toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small></span><b>${money(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</b></summary><div class="history-body">${o.payment ? `<p class="tiny">Готівка: ${money(o.payment.cash_amount)} · Картка: ${money(o.payment.card_amount)} · Решта: ${money(o.payment.change)}</p>` : '<p class="tiny">Тип оплати до оновлення не записувався</p>'}${o.comment ? `<div class="order-note">${esc(o.comment)}</div>` : ""}${o.items.map((i) => `<div class="history-item"><span class="grow">${i.qty} × ${esc(i.name)}<small>${i.route === "bar" ? "Напій" : "Їжа"} · ${labels[i.status]}${i.note ? " · " + esc(i.note) : ""}</small></span><b>${money(i.price * i.qty)}</b>${!["delivered", "cancelled"].includes(i.status) ? `<button class="remove" onclick="cancelItem(${i.id})">Скасувати</button>` : `<button class="tiny" onclick="setItemStatus(${i.id},'new')">Повернути</button>`}</div>`).join("")}</div></details>`).join("") : '<div class="panel">За цей період замовлень немає</div>'}</div><div class="row page-controls" role="navigation" aria-label="Сторінки історії"><button onclick="historyPage--;historyCompact()" ${historyPage === 0 ? "disabled" : ""}>← Назад</button><span>Сторінка ${historyPage + 1} · Усього ${total}</span><button onclick="historyPage++;historyCompact()" ${hasNext ? "" : "disabled"}>Далі →</button></div>`,
   );
 }
 
@@ -475,30 +475,50 @@ function replaceStatistics(html) {
       .forEach((e, i) => highlightAmount(e, before[i]));
 }
 
+let visitorSearch = "";
 function renderVisitorDirectory() {
   const rows = [...(data.visitors || [])].sort((a, b) =>
     a.name.localeCompare(b.name, "uk"),
   );
-  replaceStatistics(
-    `<section class="panel visitor-list" aria-label="Відвідувачі">${
-      rows.length
-        ? rows
-            .map(
-              ({ name, spent }) =>
-                `<div class="visitor-list-row"><span class="visitor-list-name">${esc(name)}</span><strong>${money(spent)}</strong><button type="button" data-visitor-name="${esc(name)}" aria-label="Змінити ім’я ${esc(name)}" onclick="renameVisitor(this.dataset.visitorName)">✎</button><button type="button" data-visitor-name="${esc(name)}" aria-label="Видалити ім’я ${esc(name)}" onclick="deleteVisitor(this.dataset.visitorName)">×</button></div>`,
-            )
-            .join("")
-        : '<p class="muted">Відвідувачі з’являться після покупок з іменем.</p>'
-    }</section>`,
-  );
+  const search = document.querySelector("#visitorSearch");
+  if (!search)
+    replaceStatistics(
+      `<section class="panel visitor-list" aria-label="Відвідувачі"><div class="visitor-toolbar"><input type="search" id="visitorSearch" placeholder="Пошук за іменем" aria-label="Пошук за іменем" autocomplete="off" value="${esc(visitorSearch)}" oninput="visitorSearch=this.value;renderVisitorDirectory()"><button type="button" class="primary" onclick="renameVisitor()">Створити відвідувача</button></div><div id="visitorRows" class="visitor-rows"></div></section>`,
+    );
+  const query = visitorSearch.trim().toLocaleLowerCase("uk-UA");
+  document.querySelector("#visitorRows").innerHTML =
+    rows
+      .filter(({ name }) => name.toLocaleLowerCase("uk-UA").includes(query))
+      .map(
+        ({ name }) =>
+          `<div class="visitor-list-row"><span class="visitor-list-name">${esc(name)}</span><button type="button" data-visitor-name="${esc(name)}" aria-label="Деталі відвідувача ${esc(name)}" onclick="visitorDetails(this.dataset.visitorName)">ⓘ</button><button type="button" data-visitor-name="${esc(name)}" aria-label="Змінити ім’я ${esc(name)}" onclick="renameVisitor(this.dataset.visitorName)">✎</button><button type="button" data-visitor-name="${esc(name)}" aria-label="Видалити ім’я ${esc(name)}" onclick="deleteVisitor(this.dataset.visitorName)">×</button></div>`,
+      )
+      .join("") || '<p class="muted">Відвідувачів не знайдено.</p>';
+  const content = document.querySelector("#statisticsContent");
+  content.classList.remove("stats-loading");
+  content.setAttribute("aria-busy", "false");
 }
 
-function renameVisitor(name) {
+function visitorDetails(name) {
+  const visitor = (data.visitors || []).find((row) => row.name === name);
+  if (!visitor) return;
   closeOrderDialog(true);
   const box = document.createElement("div");
   box.id = "orderDialog";
   box.className = "order-dialog";
-  box.innerHTML = `<form class="order-dialog-card" role="dialog" aria-modal="true" aria-label="Змінити ім’я відвідувача"><h2>Змінити ім’я</h2><label>Ім’я<input name="visitor" required maxlength="100" autocomplete="off" value="${esc(name)}"></label><div class="row"><button type="button" onclick="closeOrderDialog()">Скасувати</button><button class="primary" type="submit">Зберегти</button></div></form>`;
+  box.innerHTML = `<section class="order-dialog-card" role="dialog" aria-modal="true" aria-label="Деталі відвідувача"><h2>${esc(visitor.name)}</h2><p>Загальна сума покупок <strong>${money(visitor.spent)}</strong></p><button type="button" onclick="closeOrderDialog()">Закрити</button></section>`;
+  document.body.appendChild(box);
+  openOrderDialog(box);
+  box.querySelector("button").focus();
+}
+
+function renameVisitor(name = "") {
+  const title = name ? "Змінити ім’я" : "Створити відвідувача";
+  closeOrderDialog(true);
+  const box = document.createElement("div");
+  box.id = "orderDialog";
+  box.className = "order-dialog";
+  box.innerHTML = `<form class="order-dialog-card" role="dialog" aria-modal="true" aria-label="${title}"><h2>${title}</h2><label>Ім’я<input name="visitor" required maxlength="100" autocomplete="off" value="${esc(name)}"></label><div class="row"><button type="button" onclick="closeOrderDialog()">Скасувати</button><button class="primary" type="submit">Зберегти</button></div></form>`;
   document.body.appendChild(box);
   openOrderDialog(box);
   const form = box.querySelector("form");
@@ -509,7 +529,7 @@ function renameVisitor(name) {
     if (button.disabled) return;
     button.disabled = true;
     try {
-      await post("visitor/rename", {
+      await post(name ? "visitor/rename" : "visitor/create", {
         name,
         new_name: form.elements.visitor.value,
       });

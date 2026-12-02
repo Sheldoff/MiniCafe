@@ -52,6 +52,7 @@ const matchesETag = (request, etag) =>
 const writes = new Set([
   "product",
   "delete-product",
+  "cash-stock/update",
   "availability",
   "order",
   "card-payment/hide",
@@ -70,6 +71,7 @@ const writes = new Set([
   "session/rename",
   "session/end",
   "session/delete",
+  "visitor/create",
   "visitor/rename",
   "visitor/delete",
   "expenses",
