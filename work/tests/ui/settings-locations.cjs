@@ -97,9 +97,10 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await p.locator("#locationForm [type=submit]").click();
       await p.locator(".location-list").waitFor();
       assert.equal(
-        await p.locator("button").filter({ hasText: /^←/ }).count(),
+        await p.locator("#main button").filter({ hasText: /^←/ }).count(),
         0,
       );
+      assert.equal(await p.locator("#desktopBack").isVisible(), false);
       const foodId = await p.evaluate(
         () => data.products.find((p) => p.route === "instant" && p.active).id,
       );
