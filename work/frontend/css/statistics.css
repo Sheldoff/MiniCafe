@@ -567,11 +567,11 @@
     border: 1px solid currentColor;
   }
 }
-:root header[data-stats-cash-header] {
+:root.cafe-app header[data-stats-cash-header] {
   background: var(--cash-header-color);
   color: var(--cash-header-text);
 }
-:root
+:root.cafe-app
   header[data-stats-cash-header]
   :is(h1, #drawerToggle, #connection, small) {
   color: inherit;
