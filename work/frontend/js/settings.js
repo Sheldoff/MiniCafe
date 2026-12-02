@@ -70,6 +70,23 @@ function applyLocationTheme() {
       (l) => l.id === (activeLocation || view),
     ),
     color = configured?.color;
+  const header = document.querySelector("header");
+  const cashColor =
+    view === "history"
+      ? (data.locations || []).find((l) => l.id === "cash")?.color
+      : "";
+  const validCashColor = /^#[a-fA-F0-9]{6}$/.test(cashColor || "");
+  header.toggleAttribute("data-stats-cash-header", validCashColor);
+  if (validCashColor) {
+    header.style.setProperty("--cash-header-color", cashColor);
+    header.style.setProperty(
+      "--cash-header-text",
+      locationTextColor(cashColor),
+    );
+  } else {
+    header.style.removeProperty("--cash-header-color");
+    header.style.removeProperty("--cash-header-text");
+  }
   const props = [
     "--accent",
     "--on-accent",

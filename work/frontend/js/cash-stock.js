@@ -1,9 +1,20 @@
-function productCashStock(p) {
+function stockCashLocation() {
   const cash =
     view === "bar" || view === "delivery"
       ? locationInfo()?.linked_cash || "cash"
       : activeLocation || data.access_location || "cash";
-  return p.stock_by_cash ? p.stock_by_cash[cash] || 0 : p.stock;
+  return cash;
+}
+function productCashStock(p) {
+  const cash = stockCashLocation();
+  return p.stock_by_cash
+    ? p.stock_by_cash[cash] || 0
+    : (p.stock_overrides?.[cash] ?? p.stock);
+}
+function productStockIsLocal(p) {
+  return (
+    !!p.stock_by_cash || p.stock_overrides?.[stockCashLocation()] !== undefined
+  );
 }
 function cashStockLocations() {
   return allLocations().filter((l) => l.kind === "cash");
@@ -72,7 +83,8 @@ function openCategoryStock(category) {
   box.innerHTML = `<form class="order-dialog-card category-stock-card" role="dialog" aria-modal="true" aria-label="Залишки на касі"><h2>${esc(category || "Усі позиції")}</h2><p>${esc(locationInfo(cash)?.name || "Каса")}</p><div class="category-stock-rows">${products
     .map((p) => {
       const stock = productCashStock(p);
-      const disabled = cashStockLocations().length > 1 && !p.stock_by_cash;
+      const disabled =
+        cashStockLocations().length > 1 && !p.stock_by_cash && p.stock != null;
       return `<label><span>${esc(p.name)}</span><input type="number" min="0" max="1000000" step="1" inputmode="numeric" data-stock-id="${p.id}" value="${stock ?? ""}" ${disabled ? 'disabled placeholder="Спільний залишок" title="Спочатку розподіліть залишок між касами в меню"' : ""}></label>`;
     })
     .join(

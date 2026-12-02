@@ -339,11 +339,11 @@ async function handle(request, env, ctx) {
                       !user.location ||
                       row.cash_locations?.includes(user.location),
                   )
-                  .map((row) =>
-                    user.role === "admin"
-                      ? { name: row.name, spent: row.spent }
-                      : { name: row.name },
-                  )
+                  .map((row) => ({
+                    name: row.name,
+                    ...(user.role === "admin" ? { spent: row.spent } : {}),
+                    ...(row.aliases?.length ? { aliases: row.aliases } : {}),
+                  }))
               : [],
             next_guest_number: d.next_guest_number || 1,
             next_guest_numbers: d.next_guest_numbers || {},

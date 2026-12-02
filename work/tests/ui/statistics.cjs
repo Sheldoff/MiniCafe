@@ -22,6 +22,8 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
   )
     throw Error("forward animation");
   await p.evaluate(() => change("history"));
+  await p.locator("#reportDocument").waitFor();
+  await p.evaluate(() => statsTabChange("orders"));
   await p.locator(".history-record").first().waitFor();
   await p.locator(".history-record summary").first().click();
   await p.waitForTimeout(350);

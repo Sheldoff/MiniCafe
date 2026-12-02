@@ -122,7 +122,8 @@ export function canRead(role, path) {
 }
 export function canWrite(role, path, input) {
   if (role === "admin") return true;
-  if (role === "cash") return ["order", "card-payment/hide", "cash-stock/update"].includes(path);
+  if (role === "cash")
+    return ["order", "card-payment/hide", "cash-stock/update"].includes(path);
   if (role === "service")
     return [
       "order",
@@ -193,7 +194,15 @@ export function filterState(state, user) {
             stock: p.stock_by_cash[cash] || 0,
             stock_by_cash: { [cash]: p.stock_by_cash[cash] || 0 },
           }
-        : p,
+        : p.stock_overrides
+          ? {
+              ...p,
+              stock_overrides:
+                p.stock_overrides[cash] === undefined
+                  ? {}
+                  : { [cash]: p.stock_overrides[cash] },
+            }
+          : p,
     );
   }
   delete state.additional_expenses;

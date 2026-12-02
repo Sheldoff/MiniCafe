@@ -417,6 +417,7 @@ function interactiveAnalytics(r) {
           { name: "Готівка", value: totals.cash_count },
           { name: "Картка", value: totals.card_count },
         ];
+  const comparisonChart = analyticsView === "pie" ? livePie : liveBars;
   return `<section class="live-card"><h3>Порівняння кас, видач і напоїв</h3><div class="row"><select aria-label="Групування" onchange="analyticsChanged('group',this.value)">${options(
     [
       ["cash", "Каси"],
@@ -447,7 +448,7 @@ function interactiveAnalytics(r) {
       ["pie", "Кругова діаграма"],
     ],
     analyticsView,
-  )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за останніми 500 чеками поточної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p>${(analyticsView === "pie" ? livePie : liveBars)("Порівняння", rows, ["amount", "price"].includes(analyticsMetric))}${liveChart("Час і " + { orders: "кількість замовлень", qty: "порції", amount: "сума", price: "ціна порції" }[analyticsMetric], timeRows, analyticsMetric, ["amount", "price"].includes(analyticsMetric), 60)}${liveBars(
+  )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за останніми 500 чеками поточної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p>${comparisonChart("Порівняння", rows, ["amount", "price"].includes(analyticsMetric))}${liveChart("Час і " + { orders: "кількість замовлень", qty: "порції", amount: "сума", price: "ціна порції" }[analyticsMetric], timeRows, analyticsMetric, ["amount", "price"].includes(analyticsMetric), 60)}${comparisonChart(
     "Напої · порції",
     [...drinkGroups].map(([name, value]) => ({ name, value })),
     false,
@@ -457,5 +458,5 @@ function interactiveAnalytics(r) {
       ["count", "Кількість оплат"],
     ],
     paymentMetric,
-  )}</select>${liveBars("Співвідношення оплат", payments, paymentMetric === "amount")}</section>`;
+  )}</select>${comparisonChart("Співвідношення оплат", payments, paymentMetric === "amount")}</section>`;
 }

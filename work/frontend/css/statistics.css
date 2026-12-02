@@ -497,7 +497,7 @@
 
 .visitor-list-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 35px 35px;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 35px);
   gap: 6px;
   align-items: center;
   padding: 3px 0;
@@ -517,7 +517,9 @@
 
 .visitor-list-row button {
   padding: 2px;
-  min-height: 34px;
+  min-height: 35px;
+  width: 35px;
+  height: 35px;
 }
 
 .visitor-toolbar {
@@ -544,4 +546,33 @@
 #statisticsContent .discount-row,
 .cart-compact.discount-row {
   background: var(--warning-bg);
+}
+
+.cart-compact.discount-row[data-edit-price] {
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+
+#desktopBack {
+  display: none;
+}
+@media (min-width: 1000px) {
+  #desktopBack {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    min-height: 38px;
+    color: inherit;
+    background: transparent;
+    border: 1px solid currentColor;
+  }
+}
+:root header[data-stats-cash-header] {
+  background: var(--cash-header-color);
+  color: var(--cash-header-text);
+}
+:root
+  header[data-stats-cash-header]
+  :is(h1, #drawerToggle, #connection, small) {
+  color: inherit;
 }

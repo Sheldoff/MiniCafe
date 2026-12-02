@@ -43,6 +43,8 @@ const base = process.env.CAFE_CLOUD_TEST_URL || "http://127.0.0.1:8791";
       await p.evaluate(() => change("bar"));
       await p.locator(".queue-grid article").first().waitFor();
       await p.evaluate(() => change("history"));
+      await p.locator("#reportDocument").waitFor();
+      await p.evaluate(() => statsTabChange("orders"));
       await p.waitForFunction(() => document.querySelector(".history-record"));
       await p.evaluate(() => statsTabChange("report"));
       await p.locator("#reportDocument").waitFor();

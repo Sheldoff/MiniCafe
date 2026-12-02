@@ -176,6 +176,25 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await stockDialog.locator(`[data-stock-id="${food.id}"]`).fill("14");
       await stockDialog.getByRole("button", { name: "Зберегти" }).click();
       await stockDialog.waitFor({ state: "detached" });
+      const drinkCategory = page
+        .locator("#categories [data-category]")
+        .filter({ hasText: drink.category })
+        .first();
+      await drinkCategory.click({ delay: 560 });
+      const drinkStock = stockDialog.locator(`[data-stock-id="${drink.id}"]`);
+      assert.equal(await drinkStock.inputValue(), "");
+      await drinkStock.fill("7");
+      await stockDialog.getByRole("button", { name: "Зберегти" }).click();
+      await stockDialog.waitFor({ state: "detached" });
+      const inventory = (
+        await (
+          await context.request.get(url + "/api/backup", { headers })
+        ).json()
+      ).products;
+      assert.deepEqual(
+        inventory.find((p) => p.id === drink.id).stock_overrides,
+        { [cash2]: 7 },
+      );
       assert.deepEqual(
         (
           await (
@@ -269,7 +288,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await page.locator(".minute-list summary").click();
       await page.locator(".minute-list ol").waitFor({ state: "visible" });
       await page.getByLabel("Вигляд порівняння").selectOption("pie");
-      await page.locator(".live-pie").waitFor();
+      assert.equal(await page.locator(".live-pie").count(), 3);
       await page.getByLabel("Вигляд порівняння").selectOption("bars");
       assert.equal(
         await page

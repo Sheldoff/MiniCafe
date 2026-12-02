@@ -201,6 +201,12 @@ export function tracksVisitors(path) {
   ].includes(path);
 }
 
+export function visitorAliases(input) {
+  if (!Array.isArray(input) || input.length > 20)
+    fail("Вкажіть до 20 варіантів імені");
+  return [...new Set(input.map((alias) => text(alias, 100, true)))];
+}
+
 export function mutate(d, path, input) {
   const p = d.products,
     orders = d.orders;
@@ -211,7 +217,12 @@ export function mutate(d, path, input) {
     const name = text(input.new_name, 100, true);
     if (d.visitors.some((row) => visitorKey(row.name) === visitorKey(name)))
       fail("Таке ім’я вже є");
-    d.visitors.push({ name, spent: 0, cash_locations: cashIds(d.locations) });
+    d.visitors.push({
+      name,
+      spent: 0,
+      cash_locations: cashIds(d.locations),
+      aliases: visitorAliases(input.aliases ?? []),
+    });
     changed.add("visitors");
   } else if (path === "visitor/rename" || path === "visitor/delete") {
     const key = visitorKey(text(input.name, 100, true));
@@ -227,26 +238,37 @@ export function mutate(d, path, input) {
       )
         fail("Таке ім’я вже є");
       d.visitors[index].name = name;
+      if (input.aliases !== undefined)
+        d.visitors[index].aliases = visitorAliases(input.aliases);
     }
     changed.add("visitors");
   } else if (path === "cash-stock/update") {
     const cash = input.location_id || "cash";
     const locations = cashIds(d.locations);
-    if (!locations.includes(cash) || !Array.isArray(input.items) || input.items.length > 500)
+    if (
+      !locations.includes(cash) ||
+      !Array.isArray(input.items) ||
+      input.items.length > 500
+    )
       fail("Перевірте касу та позиції");
     for (const item of input.items) {
       const product = find(p, integer(item.id, 1));
       const current = stockForCash(product, cash) ?? null;
       const stock = integer(item.stock, 0, 1000000);
-      if (current !== item.previous) fail("Залишок змінився. Відкрийте список повторно.");
-      if (locations.length > 1 || product.stock_by_cash) {
-        if (!product.stock_by_cash) {
-          fail("Спочатку розподіліть залишок між касами в меню");
-        }
+      if (current !== item.previous)
+        fail("Залишок змінився. Відкрийте список повторно.");
+      if (product.stock_by_cash) {
         product.stock_by_cash[cash] = stock;
-        product.stock = Object.values(product.stock_by_cash).reduce((sum, count) => sum + count, 0);
-      } else product.stock = stock;
-      integer(product.stock, 0, 1000000);
+        product.stock = Object.values(product.stock_by_cash).reduce(
+          (sum, count) => sum + count,
+          0,
+        );
+        integer(product.stock, 0, 1000000);
+      } else if (product.stock == null) {
+        product.stock_overrides ||= {};
+        product.stock_overrides[cash] = stock;
+      } else if (locations.length === 1) product.stock = stock;
+      else fail("Спочатку розподіліть залишок між касами в меню");
       validateCashStock(product, d.locations);
     }
     changed.add("products");
@@ -281,6 +303,7 @@ export function mutate(d, path, input) {
           1000000,
         );
     }
+    if (product.stock != null) delete product.stock_overrides;
     if ("stock_by_cash" in input) {
       if (input.stock_by_cash === null) delete product.stock_by_cash;
       else {
@@ -577,7 +600,8 @@ export function mutate(d, path, input) {
     if (
       i.status !== input.status &&
       (i.status === "cancelled" || input.status === "cancelled") &&
-      product?.stock != null
+      product &&
+      stockForCash(product, o.cash_location || "cash") != null
     ) {
       changeStock(
         product,

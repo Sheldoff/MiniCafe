@@ -15,7 +15,7 @@ function productUnavailable(p) {
     !!p.sold_out ||
     locallyUnavailable(p) ||
     (productCashStock(p) != null &&
-      (!p.stock_estimated || p.stock_by_cash) &&
+      (!p.stock_estimated || productStockIsLocal(p)) &&
       productCashStock(p) <= 0)
   );
 }
@@ -31,7 +31,7 @@ function step(i, d) {
     d > 0 &&
     p &&
     productCashStock(p) != null &&
-    (!p.stock_estimated || p.stock_by_cash) &&
+    (!p.stock_estimated || productStockIsLocal(p)) &&
     countProduct(p.id) >= productCashStock(p)
   )
     return toast("Недостатній залишок");
@@ -44,7 +44,7 @@ function cash() {
   payMode = "mixed";
   mixedAuto = true;
   document.querySelector("#main").innerHTML =
-    `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><div class="guest-name-entry" onfocusout="closeVisitorSuggestions(event)"><input class="guest-name-field" id="guest" autocomplete="off" oninput="showVisitorSuggestions()" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><div id="visitorSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden></div></div><button type="button" id="numberGuest" aria-label="Додати номер до замовлення" aria-pressed="false" onclick="toggleGuestNumber()">№</button></div><div id="pendingCheckoutList" hidden></div><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box ${alternativeCheckout() ? "alternative-checkout" : ""}">${alternativeCheckout() ? checkoutButtons() : ""}<div class="pay-fields"><div class="cash-tender-field" onfocusout="closeCashSuggestions(event)"><label>Готівкою, грн<input data-money id="received" autocomplete="off" inputmode="decimal" placeholder="0,00" onfocus="showCashSuggestions()" onclick="showCashSuggestions()" oninput="paymentEdited('cash')"></label><span id="cashSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden>${[20, 50, 100, 200, 500, 1000].map((amount) => `<button type="button" onclick="chooseCashSuggestion(${amount})">${amount}</button>`).join("")}</span></div><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span ${alternativeCheckout() ? "hidden" : ""}>Внесено разом</span><b id="paidSum" ${alternativeCheckout() ? 'aria-label="Внесена сума"' : ""}>0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><div class="checkout-send-row" ${alternativeCheckout() ? "hidden" : ""}><button id="send" class="primary" onclick="send(undefined, false, this)">Закінчити замовлення</button><button id="dispatchCheckout" class="primary" type="button" aria-label="На видачу" onclick="send(undefined, true, this)">На видачу</button></div>${alternativeCheckout() ? '<button type="button" id="dispatchSimpleCheckout" class="primary" aria-label="На видачу" onclick="send(undefined, true, this)" hidden>На видачу</button>' : ""}<section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div></section></section></div>`;
+    `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><div class="guest-name-entry" onfocusout="closeVisitorSuggestions(event)"><input class="guest-name-field" id="guest" autocomplete="off" onfocus="showVisitorSuggestions()" onclick="if(document.querySelector('#visitorSuggestions').hidden)showVisitorSuggestions()" oninput="showVisitorSuggestions()" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><div id="visitorSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden></div></div><button type="button" id="numberGuest" aria-label="Додати номер до замовлення" aria-pressed="false" onclick="toggleGuestNumber()">№</button></div><div id="pendingCheckoutList" hidden></div><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box ${alternativeCheckout() ? "alternative-checkout" : ""}">${alternativeCheckout() ? checkoutButtons() : ""}<div class="pay-fields"><div class="cash-tender-field" onfocusout="closeCashSuggestions(event)"><label>Готівкою, грн<input data-money id="received" autocomplete="off" inputmode="decimal" placeholder="0,00" onfocus="showCashSuggestions()" onclick="showCashSuggestions()" oninput="paymentEdited('cash')"></label><span id="cashSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden>${[20, 50, 100, 200, 500, 1000].map((amount) => `<button type="button" onclick="chooseCashSuggestion(${amount})">${amount}</button>`).join("")}</span></div><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span ${alternativeCheckout() ? "hidden" : ""}>Внесено разом</span><b id="paidSum" ${alternativeCheckout() ? 'aria-label="Внесена сума"' : ""}>0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><div class="checkout-send-row" ${alternativeCheckout() ? "hidden" : ""}><button id="send" class="primary" onclick="send(undefined, false, this)">Закінчити замовлення</button><button id="dispatchCheckout" class="primary" type="button" aria-label="На видачу" onclick="send(undefined, true, this)">На видачу</button></div>${alternativeCheckout() ? '<button type="button" id="dispatchSimpleCheckout" class="primary" aria-label="На видачу" onclick="send(undefined, true, this)" hidden>На видачу</button>' : ""}<section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div></section></section></div>`;
   updateGuestHint();
   categoryFilter = "";
   menuPage = 0;
@@ -166,19 +166,22 @@ function drawCartContent() {
 function showVisitorSuggestions() {
   const field = document.querySelector("#guest");
   const panel = document.querySelector("#visitorSuggestions");
-  if (!panel || cashOrderLocked()) return;
+  if (!panel || document.activeElement !== field || cashOrderLocked()) return;
   const query = field.value.trim().toLocaleLowerCase("uk-UA");
-  const matches = (data.visitors || [])
-    .filter(
-      ({ name }) => query && name.toLocaleLowerCase("uk-UA").includes(query),
-    )
-    .slice(0, 8);
+  const matches = (data.visitors || []).filter(
+    ({ name, aliases = [] }) =>
+      !query ||
+      [name, ...aliases].some((value) =>
+        value.toLocaleLowerCase("uk-UA").includes(query),
+      ),
+  );
   panel.innerHTML = matches
     .map(
-      ({ name }) =>
-        `<button type="button" tabindex="-1" data-visitor-name="${esc(name)}" onclick="chooseVisitor(this.dataset.visitorName)">${esc(name)}</button>`,
+      ({ name }, index) =>
+        `<button type="button" class="${index === 0 ? "selected" : ""}" tabindex="-1" data-visitor-name="${esc(name)}" onclick="chooseVisitor(this.dataset.visitorName)">${esc(name)}</button>`,
     )
     .join("");
+  panel.scrollTop = 0;
   panel.hidden = !matches.length;
 }
 
@@ -656,7 +659,7 @@ function countProduct(id) {
 
 function cardMarkup(p) {
   let count = countProduct(p.id);
-  return `<button class="tile ${productUnavailable(p) ? "sold-out" : ""}" data-product="${p.id}" aria-disabled="${!!productUnavailable(p)}" onclick="tileClick(event,${p.id})" oncontextmenu="return false">${productVisual(p)}<span class="product-copy"><b>${esc(p.name)}</b>${productCashStock(p) !== undefined && productCashStock(p) !== null ? `<span class="stock-estimate">${p.stock_estimated ? "≈ " : ""}${productCashStock(p)} шт.</span>` : ""}${productUnavailable(p) ? '<span class="sold-label">Закінчилось</span>' : ""}<span class="tile-price">${money(p.price)}</span><span class="selected-count" ${count > 0 ? "" : "hidden"} aria-label="У замовленні">${count}</span></span></button>`;
+  return `<button class="tile ${productUnavailable(p) ? "sold-out" : ""}" data-product="${p.id}" aria-disabled="${!!productUnavailable(p)}" onclick="tileClick(event,${p.id})" oncontextmenu="return false">${productVisual(p)}<span class="product-copy"><b>${esc(p.name)}</b>${productCashStock(p) !== undefined && productCashStock(p) !== null ? `<span class="stock-estimate">${p.stock_estimated && !productStockIsLocal(p) ? "≈ " : ""}${productCashStock(p)} шт.</span>` : ""}${productUnavailable(p) ? '<span class="sold-label">Закінчилось</span>' : ""}<span class="tile-price">${money(p.price)}</span><span class="selected-count" ${count > 0 ? "" : "hidden"} aria-label="У замовленні">${count}</span></span></button>`;
 }
 
 function tiles(q) {
@@ -664,7 +667,7 @@ function tiles(q) {
     ps = data.products.filter(
       (p) =>
         p.active &&
-        (!p.stock_by_cash || productCashStock(p) > 0) &&
+        (!productStockIsLocal(p) || productCashStock(p) > 0) &&
         !locallyUnavailable(p) &&
         (!categoryFilter || p.category === categoryFilter),
     );
@@ -724,7 +727,7 @@ function add(id, discounted = false) {
     return toast("Ця позиція закінчилась");
   if (
     productCashStock(p) != null &&
-    (!p.stock_estimated || p.stock_by_cash) &&
+    (!p.stock_estimated || productStockIsLocal(p)) &&
     countProduct(id) >= productCashStock(p)
   )
     return toast("Недостатній залишок");

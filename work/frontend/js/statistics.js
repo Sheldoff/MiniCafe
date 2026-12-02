@@ -483,7 +483,7 @@ function renderVisitorDirectory() {
   const search = document.querySelector("#visitorSearch");
   if (!search)
     replaceStatistics(
-      `<section class="panel visitor-list" aria-label="Відвідувачі"><div class="visitor-toolbar"><input type="search" id="visitorSearch" placeholder="Пошук за іменем" aria-label="Пошук за іменем" autocomplete="off" value="${esc(visitorSearch)}" oninput="visitorSearch=this.value;renderVisitorDirectory()"><button type="button" class="primary" onclick="renameVisitor()">Створити відвідувача</button></div><div id="visitorRows" class="visitor-rows"></div></section>`,
+      `<section class="panel visitor-list" aria-label="Відвідувачі"><div class="visitor-toolbar"><input type="search" id="visitorSearch" placeholder="Пошук за іменем" aria-label="Пошук за іменем" autocomplete="off" value="${esc(visitorSearch)}" oninput="visitorSearch=this.value;renderVisitorDirectory()"><button type="button" class="primary" onclick="renameVisitor()">Додати</button></div><div id="visitorRows" class="visitor-rows"></div></section>`,
     );
   const query = visitorSearch.trim().toLocaleLowerCase("uk-UA");
   document.querySelector("#visitorRows").innerHTML =
@@ -513,12 +513,15 @@ function visitorDetails(name) {
 }
 
 function renameVisitor(name = "") {
-  const title = name ? "Змінити ім’я" : "Створити відвідувача";
+  const title = name ? "Змінити ім’я" : "Додати відвідувача";
+  const aliases =
+    (data.visitors || []).find((visitor) => visitor.name === name)?.aliases ||
+    [];
   closeOrderDialog(true);
   const box = document.createElement("div");
   box.id = "orderDialog";
   box.className = "order-dialog";
-  box.innerHTML = `<form class="order-dialog-card" role="dialog" aria-modal="true" aria-label="${title}"><h2>${title}</h2><label>Ім’я<input name="visitor" required maxlength="100" autocomplete="off" value="${esc(name)}"></label><div class="row"><button type="button" onclick="closeOrderDialog()">Скасувати</button><button class="primary" type="submit">Зберегти</button></div></form>`;
+  box.innerHTML = `<form class="order-dialog-card" role="dialog" aria-modal="true" aria-label="${title}"><h2>${title}</h2><label>Ім’я<input name="visitor" required maxlength="100" autocomplete="off" value="${esc(name)}"></label><label>Варіанти імені, по одному в рядку<textarea name="aliases" maxlength="2020" rows="3">${esc(aliases.join("\n"))}</textarea></label><div class="row"><button type="button" onclick="closeOrderDialog()">Скасувати</button><button class="primary" type="submit">Зберегти</button></div></form>`;
   document.body.appendChild(box);
   openOrderDialog(box);
   const form = box.querySelector("form");
@@ -532,6 +535,14 @@ function renameVisitor(name = "") {
       await post(name ? "visitor/rename" : "visitor/create", {
         name,
         new_name: form.elements.visitor.value,
+        aliases: [
+          ...new Set(
+            form.elements.aliases.value
+              .split(/\r?\n/)
+              .map((alias) => alias.trim())
+              .filter(Boolean),
+          ),
+        ],
       });
       closeOrderDialog();
     } catch (error) {

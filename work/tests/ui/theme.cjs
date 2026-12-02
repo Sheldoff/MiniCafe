@@ -289,6 +289,7 @@ async function rowStates(page, selector, reports, label) {
         return original.call(this, f, o);
       };
       change("history");
+      statsTabChange("orders");
     });
     await p.locator(".history-record").first().waitFor();
     assert(

@@ -127,8 +127,12 @@ public final class AccessControl {
     state.remove("sessions");
     if ("cash".equals(role) || "service".equals(role)) {
       JSONArray directory = state.getJSONArray("visitors"), names = new JSONArray();
-      for (int i = 0; i < directory.length(); i++)
-        names.put(new JSONObject().put("name", directory.getJSONObject(i).getString("name")));
+      for (int i = 0; i < directory.length(); i++) {
+        JSONObject visitor = directory.getJSONObject(i);
+        JSONObject name = new JSONObject().put("name", visitor.getString("name"));
+        if (visitor.has("aliases")) name.put("aliases", visitor.getJSONArray("aliases"));
+        names.put(name);
+      }
       return state.put("visitors", names);
     }
     state.remove("visitors");

@@ -189,11 +189,11 @@ try {
   const visitorName = "Двоетапне замовлення";
   const spent = (await read("state")).visitors.find((row) => row.name === visitorName).spent;
   assert(spent >= product.price);
-  await post("visitor/rename", { name: visitorName, new_name: "Постійний відвідувач" });
+  await post("visitor/rename", { name: visitorName, new_name: "Постійний відвідувач", aliases: ["Тестове коротке ім’я"] });
   await post("stats/clear", { confirm: true });
   assert.equal((await read("state")).visitors.find((row) => row.name === "Постійний відвідувач").spent, spent);
   const staff = await read("state", { Cookie: "__Host-minicafe_session=" + "3".repeat(64) });
-  assert.deepEqual(staff.visitors.find((row) => row.name === "Постійний відвідувач"), { name: "Постійний відвідувач" });
+  assert.deepEqual(staff.visitors.find((row) => row.name === "Постійний відвідувач"), { name: "Постійний відвідувач", aliases: ["Тестове коротке ім’я"] });
   await post("visitor/delete", { name: "Постійний відвідувач" });
   assert.equal((await read("state")).visitors.some((row) => row.name === "Постійний відвідувач"), false);
   console.log(
