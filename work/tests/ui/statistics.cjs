@@ -49,7 +49,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
     !(await p.evaluate(() =>
       events.some(
         (e) =>
-          e.cls === "stats-pane" && e.f[0].transform === "translateX(28px)",
+          e.cls === "stats-pane" && e.f[0].transform === "translateX(-28px)",
       ),
     ))
   )
