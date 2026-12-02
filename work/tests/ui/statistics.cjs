@@ -43,7 +43,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       .evaluate((e) => e.open)
   )
     throw Error("details close");
-  await p.locator(".stats-tabs button").nth(1).click();
+  await p.locator("[onclick=\"statsTabChange('report')\"]").click();
   await p.locator("#reportDocument").waitFor();
   if (
     !(await p.evaluate(() =>

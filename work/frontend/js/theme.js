@@ -94,9 +94,7 @@ function appearancePage() {
         ([mode, label, checked]) =>
           `<label><input type="radio" name="checkout-mode" value="${mode}" ${checked ? "checked" : ""} onchange="setCheckoutMode(this.value)"><span>${label}</span></label>`,
       )
-      .join(
-        "",
-      )}</div><label class="slow-checkout-option"><input type="checkbox" ${slowCheckout() ? "checked" : ""} onchange="setSlowCheckout(this.checked)"> Повільний режим</label></fieldset>${discountSettingsMarkup()}</section>`;
+      .join("")}</div></fieldset>${discountSettingsMarkup()}</section>`;
 }
 
 function clearThemeColorMotion() {

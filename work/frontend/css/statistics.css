@@ -489,8 +489,9 @@
 }
 
 .visitor-list {
-  max-height: min(60vh, 420px);
-  overflow: auto;
+  height: max(320px, calc(100dvh - 165px));
+  display: flex;
+  flex-direction: column;
   padding: 6px 10px;
 }
 
@@ -517,4 +518,30 @@
 .visitor-list-row button {
   padding: 2px;
   min-height: 34px;
+}
+
+.visitor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 6px;
+}
+.visitor-toolbar input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.visitor-rows {
+  overflow: auto;
+  flex: 1;
+}
+#statisticsContent .history-record summary {
+  min-height: 36px;
+  padding: 4px 8px;
+}
+.history-compact {
+  gap: 3px;
+}
+#statisticsContent .discount-row,
+.cart-compact.discount-row {
+  background: color-mix(in srgb, var(--accent) 17%, var(--raised));
 }

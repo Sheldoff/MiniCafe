@@ -139,7 +139,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
         )),
       );
       await p.evaluate(() => change("history"));
-      await p.locator(".stats-tabs button").nth(1).click();
+      await p.locator("[onclick=\"statsTabChange('report')\"]").click();
       await p.locator("#reportDocument").waitFor();
       await p.waitForTimeout(280);
       assert(

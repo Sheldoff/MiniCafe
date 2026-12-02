@@ -47,8 +47,8 @@
   font-size: 11px;
 }
 #main .stats-tabs {
-  width: 100%;
-  max-width: 1120px;
+  width: fit-content;
+  max-width: 100%;
   margin: 0 auto 16px;
 }
 :root[data-palette="mono"] .live-track span {

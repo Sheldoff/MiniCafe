@@ -1,7 +1,5 @@
 let cardPaymentHost = null,
   cardPaymentRows = [],
-  cardPaymentCursor = null,
-  cardPaymentPages = 1,
   cardPaymentSerial = 0;
 const hidingCardPayments = new Set();
 function drawCardPayments(error = "") {
@@ -20,41 +18,25 @@ function drawCardPayments(error = "") {
     (error
       ? `<p role="status">${esc(error)} <button onclick="loadCardPayments()">Повторити</button></p>`
       : "");
-  const more = document.querySelector("#cardPaymentMore");
-  if (more) more.hidden = !cardPaymentCursor;
 }
-async function loadCardPayments(reset = true) {
+
+async function loadCardPayments() {
   const host = document.querySelector("#cardPaymentHistory");
   if (!host || view !== "cash") return;
   if (host !== cardPaymentHost) {
     cardPaymentHost = host;
     cardPaymentRows = [];
-    cardPaymentCursor = null;
-    cardPaymentPages = 1;
     host.textContent = "Завантажуємо оплати…";
   }
-  if (!reset && !cardPaymentCursor) return;
   const cashId = activeLocation || "cash";
   const serial = ++cardPaymentSerial;
-  let rows = reset ? [] : [...cardPaymentRows],
-    cursor = reset ? null : cardPaymentCursor,
-    pages = reset ? cardPaymentPages : 1;
-  const more = document.querySelector("#cardPaymentMore");
-  if (more) more.disabled = true;
   try {
-    for (let page = 0; page < pages; page++) {
-      const r = await fetch(
-        "/api/card-payments?location_id=" +
-          encodeURIComponent(cashId) +
-          (cursor ? "&before=" + cursor : ""),
-        { headers: auth, cache: "no-store" },
-      );
-      const result = await r.json();
-      if (!r.ok) throw Error(result.error || "Не вдалося завантажити оплати");
-      rows.push(...result.payments);
-      cursor = result.next_before;
-      if (!cursor) break;
-    }
+    const r = await fetch(
+      "/api/card-payments?location_id=" + encodeURIComponent(cashId),
+      { headers: auth, cache: "no-store" },
+    );
+    const result = await r.json();
+    if (!r.ok) throw Error(result.error || "Не вдалося завантажити оплати");
     if (
       cashId !== (activeLocation || "cash") ||
       serial !== cardPaymentSerial ||
@@ -62,16 +44,11 @@ async function loadCardPayments(reset = true) {
       !host.isConnected
     )
       return;
-    cardPaymentRows = rows;
-    cardPaymentCursor = cursor;
-    if (!reset) cardPaymentPages++;
+    cardPaymentRows = result.payments.slice(0, 3);
     drawCardPayments();
   } catch (e) {
     if (serial === cardPaymentSerial && host === cardPaymentHost)
       drawCardPayments("Не вдалося завантажити оплати. " + e.message);
-  } finally {
-    if (serial === cardPaymentSerial && more?.isConnected)
-      more.disabled = false;
   }
 }
 async function hideCardPayment(id) {

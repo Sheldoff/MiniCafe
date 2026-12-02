@@ -1398,7 +1398,7 @@ public final class CafeStore {
   public synchronized JSONObject mutate(String path, JSONObject d) throws Exception {
     JSONObject work = new JSONObject(data.toString()), result = new JSONObject().put("ok", true);
     if (Arrays.asList("/api/order", "/api/session/delete", "/api/stats/clear",
-        "/api/visitor/rename", "/api/visitor/delete").contains(path))
+        "/api/visitor/create", "/api/visitor/rename", "/api/visitor/delete").contains(path))
       work.put("visitors", visitorDirectory(work));
     JSONArray ps = work.getJSONArray("products"), orders = work.getJSONArray("orders");
     if (path.equals("/api/location/save")) {
@@ -1471,6 +1471,15 @@ public final class CafeStore {
         find(work.getJSONArray("sessions"), sid).put("ended", now());
         work.put("active_session", 0).put("require_session_start", false);
       }
+    } else if (path.equals("/api/visitor/create")) {
+      JSONArray visitors = work.getJSONArray("visitors");
+      String name = d.getString("new_name").trim();
+      if (name.isEmpty() || name.length() > 100)
+        throw new IllegalArgumentException("Перевірте ім’я");
+      for (int i = 0; i < visitors.length(); i++)
+        if (visitors.getJSONObject(i).getString("name").equalsIgnoreCase(name))
+          throw new IllegalArgumentException("Таке ім’я вже є");
+      visitors.put(new JSONObject().put("name", name).put("spent", 0).put("cash_locations", new JSONArray(cashIds(work.optJSONArray("locations")))));
     } else if (path.equals("/api/visitor/rename") || path.equals("/api/visitor/delete")) {
       JSONArray visitors = work.getJSONArray("visitors");
       String name = d.getString("name").trim();
@@ -1709,6 +1718,33 @@ public final class CafeStore {
         work.put("expenses_version", work.optLong("expenses_version", 0) + 1);
       }
       result.put("created", created).put("updated", updated).put("ids", ids);
+    } else if (path.equals("/api/cash-stock/update")) {
+      String cash = d.optString("location_id", "cash");
+      JSONArray locations = work.optJSONArray("locations"), items = d.getJSONArray("items");
+      List<String> ids = cashIds(locations);
+      if (!ids.contains(cash) || items.length() > 500)
+        throw new IllegalArgumentException("Перевірте касу та позиції");
+      for (int i = 0; i < items.length(); i++) {
+        JSONObject item = items.getJSONObject(i);
+        JSONObject product = find(ps, (int) exactNumber(item, "id", 1, Integer.MAX_VALUE));
+        long count = exactNumber(item, "stock", 0, 1000000);
+        Long current = stockForCash(product, cash);
+        Long previous = item.isNull("previous") ? null : exactNumber(item, "previous", -1000000, 1000000);
+        if (!java.util.Objects.equals(current, previous))
+          throw new IllegalArgumentException("Залишок змінився. Відкрийте список повторно.");
+        JSONObject allocation = product.optJSONObject("stock_by_cash");
+        if (ids.size() > 1 || allocation != null) {
+          if (allocation == null) {
+            throw new IllegalArgumentException("Спочатку розподіліть залишок між касами в меню");
+          }
+          allocation.put(cash, count);
+          long total = 0;
+          for (Iterator<String> keys = allocation.keys(); keys.hasNext(); )
+            total += allocation.getLong(keys.next());
+          product.put("stock", total);
+          validateCashStock(product, locations);
+        } else product.put("stock", count);
+      }
     } else if (path.equals("/api/product")) {
       JSONObject p;
       if (d.optInt("id", 0) > 0) p = find(ps, d.getInt("id"));

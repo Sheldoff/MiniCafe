@@ -3,6 +3,8 @@ import {
   validateCashStock,
   reconcileCashStock,
   changeStock,
+  cashIds,
+  stockForCash,
   checkStockBasis,
 } from "./cash-stock.js";
 import {
@@ -193,6 +195,7 @@ export function tracksVisitors(path) {
     "order",
     "session/delete",
     "stats/clear",
+    "visitor/create",
     "visitor/rename",
     "visitor/delete",
   ].includes(path);
@@ -204,7 +207,13 @@ export function mutate(d, path, input) {
   let result = { ok: true };
   const changed = new Set();
   if (tracksVisitors(path)) d.visitors = visitorDirectory(d);
-  if (path === "visitor/rename" || path === "visitor/delete") {
+  if (path === "visitor/create") {
+    const name = text(input.new_name, 100, true);
+    if (d.visitors.some((row) => visitorKey(row.name) === visitorKey(name)))
+      fail("Таке ім’я вже є");
+    d.visitors.push({ name, spent: 0, cash_locations: cashIds(d.locations) });
+    changed.add("visitors");
+  } else if (path === "visitor/rename" || path === "visitor/delete") {
     const key = visitorKey(text(input.name, 100, true));
     const index = d.visitors.findIndex((row) => visitorKey(row.name) === key);
     if (index < 0) fail("Відвідувача не знайдено");
@@ -220,6 +229,27 @@ export function mutate(d, path, input) {
       d.visitors[index].name = name;
     }
     changed.add("visitors");
+  } else if (path === "cash-stock/update") {
+    const cash = input.location_id || "cash";
+    const locations = cashIds(d.locations);
+    if (!locations.includes(cash) || !Array.isArray(input.items) || input.items.length > 500)
+      fail("Перевірте касу та позиції");
+    for (const item of input.items) {
+      const product = find(p, integer(item.id, 1));
+      const current = stockForCash(product, cash) ?? null;
+      const stock = integer(item.stock, 0, 1000000);
+      if (current !== item.previous) fail("Залишок змінився. Відкрийте список повторно.");
+      if (locations.length > 1 || product.stock_by_cash) {
+        if (!product.stock_by_cash) {
+          fail("Спочатку розподіліть залишок між касами в меню");
+        }
+        product.stock_by_cash[cash] = stock;
+        product.stock = Object.values(product.stock_by_cash).reduce((sum, count) => sum + count, 0);
+      } else product.stock = stock;
+      integer(product.stock, 0, 1000000);
+      validateCashStock(product, d.locations);
+    }
+    changed.add("products");
   } else if (path === "product") {
     let product = input.id
       ? find(p, integer(input.id, 1))

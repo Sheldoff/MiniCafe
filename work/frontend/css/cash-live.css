@@ -412,3 +412,39 @@
   right: auto;
   transform: translateX(-50%);
 }
+
+.minute-list {
+  margin-top: 10px;
+}
+.minute-list ol {
+  max-height: 260px;
+  padding-inline-start: 24px;
+  overflow: auto;
+}
+.minute-list li > span {
+  display: block;
+}
+.live-pie {
+  margin: 8px auto;
+  width: min(100%, 210px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.live-pie-legend {
+  list-style: none;
+  padding: 0;
+}
+.live-pie-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live-pie-legend li span {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.live-pie-legend li b {
+  margin-inline-start: auto;
+}
