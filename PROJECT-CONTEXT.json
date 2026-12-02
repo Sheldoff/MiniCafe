@@ -97,7 +97,7 @@
       "sources": "apps/online/src",
       "database": "D1 minicafe-db",
       "deploy_docs": "apps/online/DEPLOY-UA.md",
-      "version": "0.33.0
+      "version": "0.33.0"
     },
     "windows": {
       "status": "frozen",
