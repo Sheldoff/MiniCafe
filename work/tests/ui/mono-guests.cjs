@@ -233,7 +233,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
               if (
                 !el.getBoundingClientRect().width ||
                 el.closest(
-                  "svg,.appearance-swatches,.location-presets,.location-color,.color-preview,.queue-grid .card,[data-nav-color],.drawer-unit-count",
+                  "svg,.appearance-swatches,.location-presets,.location-color,.color-preview,.queue-grid .card,[data-nav-color],.drawer-unit-count,header[data-stats-cash-header]",
                 ) ||
                 el.matches("img,input[type=color]")
               )
