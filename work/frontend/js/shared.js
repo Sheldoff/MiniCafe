@@ -180,7 +180,7 @@ function clearOrderHold() {
 
 function nativeProductHold(id) {
   lastLongPress = { id, until: Date.now() + 1600 };
-  discountProduct(id);
+  add(id, true);
 }
 
 async function availability(id) {

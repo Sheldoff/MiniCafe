@@ -274,13 +274,7 @@ function addCheckoutAmount(event, button) {
 
 function showCashSuggestions() {
   const panel = document.querySelector("#cashSuggestions");
-  if (
-    panel?.hidden &&
-    document.querySelector("#received").dataset.moneyEdited !== "true" &&
-    !alternativeCheckout() &&
-    !paidCheckout &&
-    !giftOrder
-  ) {
+  if (panel?.hidden && !alternativeCheckout() && !paidCheckout && !giftOrder) {
     panel.hidden = false;
   }
 }

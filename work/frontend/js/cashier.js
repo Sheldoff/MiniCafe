@@ -172,7 +172,16 @@ function showVisitorSuggestions() {
     ({ name, aliases = [] }) =>
       !query ||
       [name, ...aliases].some((value) =>
-        value.toLocaleLowerCase("uk-UA").includes(query),
+        value
+          .toLocaleLowerCase("uk-UA")
+          .split(/[\s-]+/)
+          .some((_, start, words) =>
+            query
+              .split(/[\s-]+/)
+              .every((prefix, offset) =>
+                words[start + offset]?.startsWith(prefix),
+              ),
+          ),
       ),
   );
   panel.innerHTML = matches
@@ -787,28 +796,6 @@ function discountedCheckoutPrice(price, product) {
   return Math.min(price, rounded * step);
 }
 
-function discountProduct(id) {
-  if (busy || cashOrderLocked()) return;
-  const item = cart.find((entry) => entry.id === id && !entry.customPrice);
-  if (!item) return add(id, true);
-  const discounted = {
-    ...item,
-    qty: 1,
-    price: discountedCheckoutPrice(item.price, item),
-    discountOriginalPrice: item.price,
-    customPrice: true,
-    discounted: true,
-  };
-  if (item.qty === 1) Object.assign(item, discounted);
-  else {
-    item.qty--;
-    delete discounted._uiKey;
-    cart.splice(cart.indexOf(item) + 1, 0, discounted);
-  }
-  productFeedback(id);
-  drawCart();
-}
-
 function productFeedback(id) {
   let button = document.querySelector('[data-product="' + id + '"]');
   if (!button) return;
@@ -853,7 +840,7 @@ function beginProductPress(target, x, y) {
     if (productPress !== press) return;
     press.long = true;
     lastLongPress = { id: press.id, until: Date.now() + 1500 };
-    discountProduct(press.id);
+    add(press.id, true);
     target.classList.remove("is-pressed");
   }, 300);
 }

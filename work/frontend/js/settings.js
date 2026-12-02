@@ -71,10 +71,9 @@ function applyLocationTheme() {
     ),
     color = configured?.color;
   const header = document.querySelector("header");
-  const cashColor =
-    view === "history"
-      ? (data.locations || []).find((l) => l.id === "cash")?.color
-      : "";
+  const cashColor = !["cash", "bar", "delivery"].includes(view)
+    ? (data.locations || []).find((l) => l.id === "cash")?.color
+    : "";
   const validCashColor = /^#[a-fA-F0-9]{6}$/.test(cashColor || "");
   header.toggleAttribute("data-stats-cash-header", validCashColor);
   if (validCashColor) {

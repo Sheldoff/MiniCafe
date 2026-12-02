@@ -254,7 +254,7 @@
   display: none !important;
 }
 .minute-ruler {
-  min-width: 2400px;
+  min-width: 4560px;
   padding-top: 36px;
   position: relative;
 }
@@ -272,6 +272,10 @@
 .minute-lane {
   position: relative;
   min-height: 72px;
+  display: grid;
+  grid-template-columns: repeat(60, minmax(0, 1fr));
+  padding-top: 28px;
+  align-items: start;
   border-bottom: 1px solid var(--border);
   background: repeating-linear-gradient(
     to right,
@@ -281,20 +285,27 @@
   );
 }
 .minute-lane > b {
-  position: sticky;
+  position: absolute;
   left: 0;
+  top: 0;
   background: var(--surface);
   padding: 5px;
   z-index: 2;
 }
 .minute-lane > details {
-  position: absolute;
-  top: 28px;
+  grid-row: 1;
+  min-width: 0;
   color: var(--accent);
 }
 .minute-lane summary {
   cursor: pointer;
-  font-size: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 4px;
+  list-style: none;
+  font-size: 17px;
+  line-height: 1.2;
 }
 .minute-lane details > div {
   position: relative;
@@ -324,4 +335,14 @@
 #main .session-name-form button {
   width: 44px;
   min-width: 44px;
+}
+
+.minute-lane summary::-webkit-details-marker {
+  display: none;
+}
+.timeline-product {
+  text-align: center;
+}
+.timeline-cancelled {
+  opacity: 0.45;
 }
