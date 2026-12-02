@@ -1601,6 +1601,11 @@ textarea {
   --cart-panel-inset: 18px;
   padding-inline: var(--cart-panel-inset);
 }
+.cash-grid #cart {
+  margin-inline: calc(-1 * var(--cart-panel-inset));
+  padding-inline: var(--cart-panel-inset);
+  overflow-x: hidden;
+}
 @media (max-width: 999px) {
   .cash-grid .cart-panel {
     --cart-panel-inset: 12px;
