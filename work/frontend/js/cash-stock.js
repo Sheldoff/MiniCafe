@@ -107,7 +107,7 @@ function openCategoryStock(category) {
 }
 
 document.addEventListener("pointerdown", (event) => {
-  const button = event.target.closest("#categories [data-category]");
+  const button = event.target.closest?.("#categories [data-category]");
   if (!button || !event.isPrimary || event.button !== 0) return;
   const press = { button, x: event.clientX, y: event.clientY, fired: false };
   press.timer = setTimeout(() => {
@@ -151,11 +151,11 @@ document.addEventListener(
   true,
 );
 document.addEventListener("contextmenu", (event) => {
-  if (event.target.closest("#categories [data-category]"))
+  if (event.target.closest?.("#categories [data-category]"))
     event.preventDefault();
 });
 document.addEventListener("keydown", (event) => {
-  const button = event.target.closest("#categories [data-category]");
+  const button = event.target.closest?.("#categories [data-category]");
   if (
     !button ||
     !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
