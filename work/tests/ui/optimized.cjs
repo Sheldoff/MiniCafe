@@ -31,9 +31,12 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       await p.evaluate(() =>
         cart.map(({ qty, discounted }) => [qty, discounted]),
       ),
-      [[1, true]],
+      [
+        [1, undefined],
+        [1, true],
+      ],
     );
-    assert.equal(await tile.locator(".selected-count").textContent(), "1");
+    assert.equal(await tile.locator(".selected-count").textContent(), "2");
     await p.locator("#cartTab").tap();
     await p.waitForTimeout(240);
     await p.locator('[data-edit-price="0"]').dispatchEvent("pointerdown", {

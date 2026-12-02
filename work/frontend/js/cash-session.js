@@ -235,6 +235,29 @@ function editSessionName() {
     }
   };
 }
+function timelineProducts(orders) {
+  return orders
+    .flatMap((order) =>
+      order.items.flatMap((item) => {
+        const drink = item.route === "bar";
+        const name = item.name.toLocaleLowerCase("uk-UA");
+        const icon = !drink
+          ? "🥐"
+          : /матч|чай|зелений/.test(name)
+            ? "🍵"
+            : /сік|лимонад|айс|фреш/.test(name)
+              ? "🥤"
+              : "☕";
+        return Array.from(
+          { length: item.qty },
+          () =>
+            `<span class="timeline-product${item.status === "cancelled" ? " timeline-cancelled" : ""}" title="${esc(item.name)}" aria-hidden="true">${icon}</span>`,
+        );
+      }),
+    )
+    .join("");
+}
+
 function minuteTimeline(live) {
   const end = Math.floor(Date.parse(live.generated_at) / 60000) * 60000,
     start = end - 59 * 60000;
@@ -262,11 +285,11 @@ function minuteTimeline(live) {
         rows.push(e);
         bins.set(at, rows);
       }
-      return `<div class="minute-lane"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="left:${((at - start) / 3600000) * 100}%"><summary aria-label="${orders.length} замовлень, ${time(at)}">●<small>${orders.length}</small></summary><div><b>${time(at)}</b>${orders.map((e) => `<p>Чек №${e.id}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
+      return `<div class="minute-lane"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="grid-column:${1 + (at - start) / 60000}"><summary aria-label="${orders.length} замовлень, ${time(at)}">${timelineProducts(orders)}</summary><div><b>${time(at)}</b>${orders.map((e) => `<p>Чек №${e.id}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
     })
     .join(
       "",
-    )}</div></div><p class="muted">Остання година · крок 1 хв · до 500 останніх чеків. Натисніть позначку для позицій.</p><details class="minute-list"><summary>Замовлення за останню годину списком</summary><ol>${list.map((e) => `<li><b>${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</b> · ${esc(locationInfo(e.cash_location)?.name || "Архівна каса")} · №${e.id} <span>${e.items.map((i) => `${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " (скасовано)" : ""}`).join(", ")}</span></li>`).join("")}</ol>${list.length ? "" : '<p class="muted">Замовлень немає</p>'}</details></section>`;
+    )}</div></div><p class="muted">Остання година · крок 1 хв · до 500 останніх чеків. Натисніть іконки, щоб переглянути позиції.</p><details class="minute-list"><summary>Замовлення за останню годину списком</summary><ol>${list.map((e) => `<li><b>${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</b> · ${esc(locationInfo(e.cash_location)?.name || "Архівна каса")} · №${e.id} <span>${e.items.map((i) => `${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " (скасовано)" : ""}`).join(", ")}</span></li>`).join("")}</ol>${list.length ? "" : '<p class="muted">Замовлень немає</p>'}</details></section>`;
 }
 
 let analyticsGroup = "cash",

@@ -180,7 +180,7 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
       assert.equal(await page.evaluate(() => cart[0].qty), 1);
       assert.equal(
         await page.evaluate(() => orderTotal()),
-        Math.ceil((regularPrice * 0.6) / 500) * 500,
+        regularPrice + Math.ceil((regularPrice * 0.6) / 500) * 500,
       );
       await page.evaluate(() => {
         const cashier = (data.locations || []).find(

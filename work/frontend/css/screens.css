@@ -1596,3 +1596,25 @@ textarea {
   user-select: none;
   -webkit-touch-callout: none;
 }
+
+.cash-grid .cart-panel {
+  --cart-panel-inset: 18px;
+  padding-inline: var(--cart-panel-inset);
+}
+.cash-grid #cart {
+  margin-inline: calc(-1 * var(--cart-panel-inset));
+  padding-inline: var(--cart-panel-inset);
+  overflow-x: hidden;
+}
+@media (max-width: 999px) {
+  .cash-grid .cart-panel {
+    --cart-panel-inset: 12px;
+  }
+}
+.cash-grid .checkout-send-row > :is(#send, #dispatchCheckout) {
+  margin: 0;
+  min-height: 46px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  align-self: stretch;
+}

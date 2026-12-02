@@ -144,6 +144,12 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await suggestions.waitFor({ state: "hidden" });
       await page.locator("#guest").click();
       await suggestions.waitFor();
+      await page.locator("#guest").fill("ова");
+      await suggestions.waitFor({ state: "hidden" });
+      await page.locator("#guest").fill("Нов");
+      assert.deepEqual(await suggestions.locator("button").allTextContents(), [
+        "Олена Нова",
+      ]);
       await page.locator("#guest").fill("Олен");
       assert.equal(
         await suggestions.locator(".selected").textContent(),

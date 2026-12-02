@@ -285,6 +285,17 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         statsTabChange("online");
       });
       await page.locator(".live-dashboard").waitFor();
+      const mixedMarker = page
+        .locator(".minute-lane details summary")
+        .filter({ hasText: "🥐" });
+      assert.equal(await mixedMarker.locator(".timeline-product").count(), 3);
+      assert.equal(
+        await mixedMarker
+          .locator(".timeline-product")
+          .filter({ hasText: "🥐" })
+          .count(),
+        1,
+      );
       await page.locator(".minute-list summary").click();
       await page.locator(".minute-list ol").waitFor({ state: "visible" });
       await page.getByLabel("Вигляд порівняння").selectOption("pie");

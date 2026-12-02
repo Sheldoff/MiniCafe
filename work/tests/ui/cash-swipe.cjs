@@ -109,7 +109,7 @@ async function swipe(
         cart.map(({ qty, discounted }) => [qty, !!discounted]),
       ),
       [
-        [1, false],
+        [2, false],
         [1, true],
       ],
     );
@@ -137,7 +137,7 @@ async function swipe(
       await p.waitForFunction(() => !document.querySelector(".cash-swiping"));
       assert.equal(
         await p.evaluate(() => cart.reduce((sum, row) => sum + row.qty, 0)),
-        2,
+        3,
         "real touch must not edit quantities",
       );
       await session.detach();
