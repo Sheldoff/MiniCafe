@@ -266,11 +266,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         .locator("details[data-timeline-slot]")
         .first()
         .evaluate((el) => (el.open = true));
-      assert(
-        (await page.locator(".order-timeline").innerText()).includes(
-          product.name,
-        ),
-      );
+      const timelineTip = page.locator(".timeline-popup:popover-open");
+      await timelineTip.waitFor();
+      assert((await timelineTip.innerText()).includes(product.name));
       await page.getByLabel("Показник", { exact: true }).selectOption("qty");
       await page
         .getByLabel("Каса для порівняння", { exact: true })
