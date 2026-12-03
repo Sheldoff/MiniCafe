@@ -543,7 +543,6 @@
 .history-compact {
   gap: 3px;
 }
-#statisticsContent .discount-row,
 .cart-compact.discount-row {
   background: var(--warning-bg);
 }
@@ -598,4 +597,22 @@
     padding: 8px 2px;
     font-size: clamp(11px, 3.3vw, 14px);
   }
+}
+
+#categoryDiscountForm:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+#categoryDiscountForm :is(select, input) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+:root.cafe-app header :is(#desktopBack, #drawerToggle) {
+  border: 0;
+  color: inherit;
+  box-shadow: none;
 }

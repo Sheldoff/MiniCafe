@@ -346,3 +346,18 @@
 .timeline-cancelled {
   opacity: 0.45;
 }
+
+.minute-lane .timeline-popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(310px, calc(100vw - 16px));
+  box-sizing: border-box;
+  max-height: min(260px, 45vh);
+  overflow: auto;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px var(--border);
+}
+.timeline-popup p {
+  margin: 5px 0;
+}

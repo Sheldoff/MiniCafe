@@ -138,26 +138,8 @@ function showPayment(j) {
 }
 
 const quantity = (source, id) => source[id] || 0;
-const guestName = () => $("#guestFullName").value.trim().replace(/\s+/g, " ");
-const validName = (name) =>
-  name.length <= 100 &&
-  !/[<>\u0000-\u001f\u007f]/.test(name) &&
-  name.split(" ").length >= 2 &&
-  name.split(" ").every((part) => /\p{L}/u.test(part));
-$("#guestFullName").oninput = () => {
-  $("#guestFullName").removeAttribute("aria-invalid");
-  $("#guestNameError").hidden = true;
-  drawSummary();
-};
-$("#guestFullName").onkeydown = (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    e.currentTarget.blur();
-  }
-};
 const selectionPayload = () =>
   JSON.stringify({
-    guest: guestName(),
     items: products
       .filter((p) => selection[p.id])
       .map((p) => ({ id: p.id, qty: selection[p.id] })),
@@ -186,15 +168,7 @@ function changeQty(source, id, step) {
   );
 }
 function drawSummary() {
-  const drinks = products.filter((p) => p.route === "bar" && selection[p.id]);
-  $("#chosenDrinks").innerHTML = drinks
-    .map(
-      (p) =>
-        `<button class="chosen-row" data-drinks><span>${escapeHtml(p.name)} × ${selection[p.id]}</span><b>${money(p.price * selection[p.id])}</b></button>`,
-    )
-    .join("");
   const t = totals(selection);
-  $("#chosenDrinks").innerHTML = "";
   const liveCode =
     lastCode?.payload === selectionPayload() && lastCode.until > Date.now();
   $("#guestSubmit").hidden =
@@ -211,12 +185,23 @@ function drawSummary() {
     ? "Показати оплату"
     : "Оплатити онлайн";
 }
+let menuRoute = "bar";
 function drawMenu() {
-  $("#foodList").innerHTML = products
-    .filter((p) => p.available || p.active !== false)
-    .map((p) => row(p, selection))
-    .join("");
-  $("#drinkChoice").hidden = true;
+  document
+    .querySelectorAll("[data-menu-route]")
+    .forEach((tab) =>
+      tab.setAttribute(
+        "aria-pressed",
+        String(tab.dataset.menuRoute === menuRoute),
+      ),
+    );
+  $("#foodList").innerHTML =
+    products
+      .filter(
+        (p) => p.route === menuRoute && (p.available || p.active !== false),
+      )
+      .map((p) => row(p, selection))
+      .join("") || '<p class="guest-empty">У цій вкладці ще немає позицій.</p>';
   drawSummary();
 }
 function showDialog(title, body, actions) {
@@ -246,10 +231,12 @@ function updateDialogTotal() {
   $("#dialogQty").textContent = `${t.qty} шт.`;
   $("#dialogTotal").textContent = money(t.sum);
 }
-$("#drinkChoice").onclick = () =>
-  editItems(products.filter((p) => p.route === "bar"));
-$("#chosenDrinks").onclick = () =>
-  editItems(products.filter((p) => p.route === "bar"));
+$("#guestMenuTabs").onclick = (event) => {
+  const tab = event.target.closest("[data-menu-route]");
+  if (!tab) return;
+  menuRoute = tab.dataset.menuRoute;
+  drawMenu();
+};
 $("#foodList").onclick = (e) => {
   const r = e.target.closest("[data-id]");
   if (!r) return;
@@ -308,20 +295,6 @@ async function submitGuestOrder() {
       "<p>Додайте хоча б одну позицію кнопкою ＋, тоді створіть код для каси.</p>",
       "<button data-close>Зрозуміло</button>",
     );
-    return;
-  }
-  if (!validName(guestName())) {
-    const field = $("#guestFullName");
-    field.setAttribute("aria-invalid", "true");
-    $("#guestNameError").textContent = "Вкажіть, будь ласка, ім’я та прізвище.";
-    $("#guestNameError").hidden = false;
-    field.scrollIntoView({
-      block: "center",
-      behavior: matchMedia("(prefers-reduced-motion:reduce)").matches
-        ? "auto"
-        : "smooth",
-    });
-    field.focus({ preventScroll: true });
     return;
   }
   submitting = true;

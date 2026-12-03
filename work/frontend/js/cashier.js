@@ -44,7 +44,7 @@ function cash() {
   payMode = "mixed";
   mixedAuto = true;
   document.querySelector("#main").innerHTML =
-    `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><div class="guest-name-entry" onfocusout="closeVisitorSuggestions(event)"><input class="guest-name-field" id="guest" autocomplete="off" onfocus="showVisitorSuggestions()" onclick="if(document.querySelector('#visitorSuggestions').hidden)showVisitorSuggestions()" oninput="showVisitorSuggestions()" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><div id="visitorSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden></div></div><button type="button" id="numberGuest" aria-label="Додати номер до замовлення" aria-pressed="false" onclick="toggleGuestNumber()">№</button></div><div id="pendingCheckoutList" hidden></div><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box ${alternativeCheckout() ? "alternative-checkout" : ""}">${alternativeCheckout() ? checkoutButtons() : ""}<div class="pay-fields"><div class="cash-tender-field" onfocusout="closeCashSuggestions(event)"><label>Готівкою, грн<input data-money id="received" autocomplete="off" inputmode="decimal" placeholder="0,00" onfocus="showCashSuggestions()" onclick="showCashSuggestions()" oninput="paymentEdited('cash')"></label><span id="cashSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden>${[20, 50, 100, 200, 500, 1000].map((amount) => `<button type="button" onclick="chooseCashSuggestion(${amount})">${amount}</button>`).join("")}</span></div><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span ${alternativeCheckout() ? "hidden" : ""}>Внесено разом</span><b id="paidSum" ${alternativeCheckout() ? 'aria-label="Внесена сума"' : ""}>0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><div class="checkout-send-row" ${alternativeCheckout() ? "hidden" : ""}><button id="send" class="primary" onclick="send(undefined, false, this)">Закінчити замовлення</button><button id="dispatchCheckout" class="primary" type="button" aria-label="На видачу" onclick="send(undefined, true, this)">На видачу</button></div>${alternativeCheckout() ? '<button type="button" id="dispatchSimpleCheckout" class="primary" aria-label="На видачу" onclick="send(undefined, true, this)" hidden>На видачу</button>' : ""}<section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div></section></section></div>`;
+    `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><div class="guest-name-entry" onfocusout="closeVisitorSuggestions(event)"><input class="guest-name-field" id="guest" autocomplete="off" onfocus="showVisitorSuggestions()" onclick="if(document.querySelector('#visitorSuggestions').hidden)showVisitorSuggestions()" oninput="showVisitorSuggestions()" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><div id="visitorSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden></div></div><button type="button" id="numberGuest" aria-label="Додати номер до замовлення" aria-pressed="false" onclick="toggleGuestNumber()">№</button></div><div id="pendingCheckoutList" hidden></div><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box"><div class="pay-fields"><div class="cash-tender-field" onfocusout="closeCashSuggestions(event)"><label>Готівкою, грн<input data-money id="received" autocomplete="off" inputmode="decimal" placeholder="0,00" onfocus="showCashSuggestions()" onclick="showCashSuggestions()" oninput="paymentEdited('cash')"></label><span id="cashSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden>${[20, 50, 100, 200, 500, 1000].map((amount) => `<button type="button" onclick="chooseCashSuggestion(${amount})">${amount}</button>`).join("")}</span></div><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span>Внесено разом</span><b id="paidSum">0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><div class="checkout-send-row"><button id="send" class="primary" onclick="send(undefined, false, this)">Закінчити замовлення</button><button id="dispatchCheckout" class="primary" type="button" aria-label="На видачу" onclick="send(undefined, true, this)">На видачу</button></div><section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div></section></section></div>`;
   updateGuestHint();
   categoryFilter = "";
   menuPage = 0;
@@ -139,13 +139,11 @@ function drawCartContent() {
     .classList.toggle("gift-total", giftOrder);
   if (giftOrder) {
     document.querySelector("#received").value = "";
-    delete document.querySelector("#received").dataset.checkoutEntry;
-    delete document.querySelector("#received").dataset.checkoutExpression;
     document.querySelector("#cardPaid").value = "0.00";
   }
   document.querySelector("#received").disabled = giftOrder;
   document.querySelector("#cardPaid").disabled = giftOrder;
-  if (!alternativeCheckout() && payMode === "card") {
+  if (payMode === "card") {
     document.querySelector("#cardPaid").value = (orderTotal() / 100).toFixed(2);
     document.querySelector("#received").value = "";
   }
@@ -335,9 +333,7 @@ function renderPaidCheckout() {
   const paymentLocked =
     !!paidCheckout || slowPaymentLocation === renderedCashLocation;
   document
-    .querySelectorAll(
-      ".payment-box, .checkout-send-row, #dispatchSimpleCheckout",
-    )
+    .querySelectorAll(".payment-box, .checkout-send-row")
     .forEach((element) => (element.inert = paymentLocked));
   const next = document.querySelector("#nextCashOrder");
   if (next) next.disabled = !paidCheckout;
@@ -352,8 +348,6 @@ function renderPaidCheckout() {
     cloudImportedCodes.has(draft)
   );
   document.querySelector("#dispatchCheckout").hidden = !canDispatch;
-  const simplified = document.querySelector("#dispatchSimpleCheckout");
-  if (simplified) simplified.hidden = !canDispatch;
 }
 
 function beginNextCashOrder() {
@@ -385,8 +379,6 @@ function resetCashOrder() {
   mixedAuto = true;
   document.querySelector("#guest").value = "";
   document.querySelector("#received").value = "";
-  delete document.querySelector("#received").dataset.checkoutEntry;
-  delete document.querySelector("#received").dataset.checkoutExpression;
   document.querySelector("#cardPaid").value = "0.00";
   updateGuestHint();
   drawCart();
@@ -395,11 +387,7 @@ function resetCashOrder() {
 function warnMissingGuest(field, trigger) {
   field.setAttribute("aria-invalid", "true");
   field.classList.add("field-invalid");
-  const anchor =
-    trigger ||
-    document.querySelector(
-      alternativeCheckout() ? ".checkout-methods button" : "#send",
-    );
+  const anchor = trigger || document.querySelector("#send");
   if (!anchor) return;
   document.querySelector(".checkout-guest-warning")?.remove();
   const warning = document.createElement("span");
@@ -451,9 +439,7 @@ async function send(method, dispatchOnly = false, trigger) {
       change.classList.add("payment-error");
     }
     showFieldError(
-      document.querySelector(
-        method ? '[data-checkout-pay="cash"]' : "#cardPaid",
-      ),
+      document.querySelector("#cardPaid"),
       document.querySelector("#change").textContent,
       document.querySelector("#change"),
     );

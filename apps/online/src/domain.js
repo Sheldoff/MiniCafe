@@ -207,7 +207,12 @@ export function visitorAliases(input) {
   return [...new Set(input.map((alias) => text(alias, 100, true)))];
 }
 
-export function mutate(d, path, input) {
+export function mutate(
+  d,
+  path,
+  input,
+  { anonymousOnlinePayment = false } = {},
+) {
   const p = d.products,
     orders = d.orders;
   let result = { ok: true };
@@ -478,6 +483,7 @@ export function mutate(d, path, input) {
       addVisitor(d.visitors, namedVisitor, total, input.location_id || "cash");
     if (
       !guest &&
+      !anonymousOnlinePayment &&
       locationById(d.locations || [], input.location_id || "cash")
         ?.guest_name_required
     )

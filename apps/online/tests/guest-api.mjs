@@ -55,7 +55,15 @@ try {
   const lookup = await call("guest-code", { code: code.code }, "3");
   assert.equal(lookup.items[0].qty, 2);
   assert.equal(lookup.guest, "Іван Петренко");
-  for (const guest of [undefined, "", "Іван", "   ", "123 456"])
+  const anonymous = await call("public/code", {
+    guest: undefined,
+    items: [{ id: p.id, qty: 1 }],
+  });
+  assert.equal(
+    (await call("guest-code", { code: anonymous.code }, "3")).guest,
+    "",
+  );
+  for (const guest of ["", "Іван", "   ", "123 456"])
     await call(
       "public/code",
       { guest, items: [{ id: p.id, qty: 1 }] },

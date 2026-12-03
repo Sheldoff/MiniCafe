@@ -416,7 +416,6 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await guest.locator("#guestCodeSubmit").click();
       await guest.getByRole("heading", { name: "Оберіть позиції" }).waitFor();
       await guest.locator("#dialogActions [data-close]").click();
-      await guest.locator("#guestFullName").fill("Відвідувач Тест");
       await guest.locator('#foodList [data-step="1"]').first().click();
       await guest.locator("#guestCodeSubmit").click();
       await guest.locator(".code").waitFor();

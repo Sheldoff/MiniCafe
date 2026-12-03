@@ -72,6 +72,7 @@ export function liveSession(orders, active = false, ended = "") {
       .slice(-500)
       .map((o) => ({
         id: o.id,
+        guest: o.guest || "",
         payment: o.payment || null,
         created: o.created,
         cash_location: o.cash_location || "cash",

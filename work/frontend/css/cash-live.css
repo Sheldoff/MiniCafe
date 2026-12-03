@@ -448,3 +448,45 @@
 .live-pie-legend li b {
   margin-inline-start: auto;
 }
+
+.live-dashboard {
+  display: grid;
+  gap: 16px;
+}
+.live-chart-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.chart-mode {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 8px;
+}
+.chart-mode svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+.live-pie-layout {
+  display: grid;
+  grid-template-columns: minmax(120px, 210px) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+}
+.live-pie {
+  position: relative;
+}
+.live-pie::after {
+  content: "";
+  position: absolute;
+  inset: 25%;
+  border-radius: 50%;
+  background: var(--surface);
+}
+@media (max-width: 570px) {
+  .live-pie-layout {
+    grid-template-columns: 1fr;
+  }
+}

@@ -55,7 +55,6 @@ const {
         }),
       );
       await p.goto("http://127.0.0.1:8795");
-      await p.locator("#guestFullName").fill("Іван Петренко");
       await p.locator('#foodList [data-step="1"]').first().click();
       await p.locator("#guestSubmit").click();
       await p.locator("#payInMono").waitFor();
@@ -120,7 +119,6 @@ const {
         null,
       );
       await p.locator('#foodList [data-step="1"]').first().click();
-      await p.locator("#guestFullName").fill("Гість Коду");
       assert.equal(await p.locator("#guestSubmit").isVisible(), true);
       await p.locator("#guestCodeSubmit").click();
       await p.locator(".code").waitFor();
