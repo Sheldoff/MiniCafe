@@ -442,3 +442,8 @@
     font-size: 13px;
   }
 }
+
+#main .editor-section #pname {
+  width: 100%;
+  box-sizing: border-box;
+}

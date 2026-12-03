@@ -84,17 +84,7 @@ function appearancePage() {
         ([id, name, colors]) =>
           `<button type="button" class="${palette === id ? "selected" : ""}" aria-pressed="${palette === id}" onclick="setCafePalette('${id}')"><span class="appearance-swatches" aria-hidden="true">${colors.map((c) => `<i style="background:${c}"></i>`).join("")}</span><b>${name}</b>${palette === id ? " ✓" : ""}</button>`,
       )
-      .join(
-        "",
-      )}</div><button type="button" onclick="toggleCafeTheme();appearancePage()">${document.documentElement.dataset.theme === "dark" ? "Увімкнути світлий вигляд" : "Увімкнути темний вигляд"}</button><fieldset class="checkout-mode-settings"><legend>Вигляд каси</legend><div class="checkout-mode-options">${[
-      ["classic", "Каса з введенням", !alternativeCheckout()],
-      ["alternative", "Спрощена каса", alternativeCheckout()],
-    ]
-      .map(
-        ([mode, label, checked]) =>
-          `<label><input type="radio" name="checkout-mode" value="${mode}" ${checked ? "checked" : ""} onchange="setCheckoutMode(this.value)"><span>${label}</span></label>`,
-      )
-      .join("")}</div></fieldset>${discountSettingsMarkup()}</section>`;
+      .join("")}</div>${discountSettingsMarkup()}</section>`;
 }
 
 function clearThemeColorMotion() {
@@ -147,14 +137,14 @@ function discountSettingsMarkup() {
     "Їжа",
     ...(data.products || []).map((item) => item.category),
   ]);
-  return `<section class="checkout-discount-settings"><h2>Знижки в касі</h2><form onsubmit="event.preventDefault();saveCheckoutDiscount(this)"><label for="checkoutDiscount">Загальна знижка, %</label><div class="checkout-discount-fields"><input id="checkoutDiscount" name="discount" type="number" inputmode="numeric" required min="1" max="100" step="1" value="${checkoutDiscount()}"><button type="submit">Зберегти загальну</button></div></form><p class="muted">Ціна після знижки округлюється вгору до 5 грн. Знижка категорії має пріоритет над загальною.</p><button type="button" onclick="openCategoryDiscount()">Нова знижка</button><form id="categoryDiscountForm" hidden onsubmit="event.preventDefault();setCategoryDiscount(this)"><label for="checkoutDiscountCategory">Категорія</label><select id="checkoutDiscountCategory" name="category">${[
+  return `<section class="checkout-discount-settings"><h2>Знижки в касі</h2><form onsubmit="event.preventDefault();saveCheckoutDiscount(this)"><label for="checkoutDiscount">Загальна знижка, %</label><div class="checkout-discount-fields"><input id="checkoutDiscount" name="discount" type="number" inputmode="numeric" required min="1" max="100" step="1" value="${checkoutDiscount()}"><button type="submit">Зберегти загальну</button></div></form><p class="muted">Ціна після знижки округлюється вгору до 5 грн. Знижка категорії має пріоритет над загальною.</p><button type="button" onclick="openCategoryDiscount()">Нова знижка</button><form id="categoryDiscountForm" hidden onsubmit="event.preventDefault();setCategoryDiscount(this)"><label for="checkoutDiscountCategory">Категорія<select id="checkoutDiscountCategory" name="category">${[
     ...categories,
   ]
     .filter(Boolean)
     .map((name) => `<option value="${esc(name)}">${esc(name)}</option>`)
     .join(
       "",
-    )}</select><label for="checkoutCategoryPercent">Знижка категорії, %</label><div class="checkout-discount-fields"><input id="checkoutCategoryPercent" name="percent" type="number" inputmode="numeric" required min="1" max="100" step="1"><button type="submit">Зберегти для категорії</button></div></form><ul id="categoryDiscountList" class="category-discount-list">${[...discounts].map(([name, percent]) => `<li><span>${esc(name)} · ${esc(percent)}%</span><button type="button" data-discount-category="${esc(name)}" onclick="editCategoryDiscount(this.dataset.discountCategory)">Редагувати</button><button type="button" data-discount-category="${esc(name)}" onclick="deleteCategoryDiscount(this.dataset.discountCategory)">Видалити</button></li>`).join("")}</ul></section>`;
+    )}</select></label><label for="checkoutCategoryPercent">Знижка категорії, %<input id="checkoutCategoryPercent" name="percent" type="number" inputmode="numeric" required min="1" max="100" step="1"></label><button type="submit">Зберегти</button></form><ul id="categoryDiscountList" class="category-discount-list">${[...discounts].map(([name, percent]) => `<li><span>${esc(name)} · ${esc(percent)}%</span><button type="button" data-discount-category="${esc(name)}" onclick="editCategoryDiscount(this.dataset.discountCategory)">Редагувати</button><button type="button" data-discount-category="${esc(name)}" onclick="deleteCategoryDiscount(this.dataset.discountCategory)">Видалити</button></li>`).join("")}</ul></section>`;
 }
 
 function setCategoryDiscount(form) {

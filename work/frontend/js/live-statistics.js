@@ -12,13 +12,40 @@ function liveChart(title, rows, key, currency, interval) {
     );
   return `<section class="live-card"><h3>${title}</h3>${rows.length ? `<div class="live-axis"><span>${currency ? money(rawMax) : rawMax}</span><span>0</span></div><div class="live-chart" style="--live-columns:${rows.length}">${rows.map((r, i) => `<div class="live-column" title="${esc(label(r))}: ${currency ? money(r[key]) : r[key]}"><span class="live-bar" role="img" aria-label="${esc(label(r))}: ${currency ? money(r[key]) : r[key]}" style="height:${(Math.max(0, r[key]) / max) * 100}%"></span><small>${i === 0 || i === rows.length - 1 || i % Math.max(1, Math.ceil(rows.length / 6)) === 0 ? esc(label(r)) : ""}</small></div>`).join("")}</div>` : '<p class="live-empty">Ще немає замовлень для графіка</p>'}</section>`;
 }
-function liveBars(title, rows, currency) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return `<section class="live-card"><h3>${title}</h3>${rows.length ? rows.map((r) => `<div class="live-breakdown"><div><span>${esc(r.name)}</span><b>${currency ? money(r.value) : r.value}</b></div><div class="live-track"><span style="width:${(Math.max(0, r.value) / max) * 100}%;${/^#[a-f0-9]{6}$/i.test(r.color || "") ? "background:" + r.color : ""}"></span></div>${r.hint ? `<small>${esc(r.hint)}</small>` : ""}</div>`).join("") : '<p class="live-empty">Дані з’являться після оформлення замовлень</p>'}</section>`;
+function liveShare(value, total) {
+  return (total > 0 ? Math.max(0, value) / total : 0).toLocaleString("uk-UA", {
+    style: "percent",
+    maximumFractionDigits: 1,
+  });
 }
-function livePie(title, rows, currency) {
+const liveChartModes = new Set();
+function chartHeading(title, key) {
+  const pie = liveChartModes.has(key);
+  const icon = pie
+    ? '<path d="M4 20V12m8 8V4m8 16v-6"/>'
+    : '<path d="M12 3v9h9A9 9 0 1 1 12 3Zm3 0a9 9 0 0 1 6 6h-6Z"/>';
+  return `<div class="live-chart-heading"><h3>${esc(title)}</h3><button type="button" class="chart-mode" aria-label="${esc(title)} · ${pie ? "Показати смуги" : "Показати кругову діаграму"}" aria-pressed="${pie}" onclick="toggleLiveChart('${key}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${icon}</svg></button></div>`;
+}
+function toggleLiveChart(key) {
+  const active = document.activeElement;
+  const old = [...document.querySelectorAll(".chart-mode")].indexOf(active);
+  if (liveChartModes.has(key)) liveChartModes.delete(key);
+  else liveChartModes.add(key);
+  if (liveStatsLast) replaceStatistics(liveStatisticsMarkup(liveStatsLast.r));
+  document.querySelectorAll(".chart-mode")[old]?.focus({ preventScroll: true });
+}
+function liveBreakdown(key, title, rows, currency, controls = "") {
+  const chart = liveChartModes.has(key) ? livePie : liveBars;
+  return `<section class="live-card">${chartHeading(title, key)}${controls}${chart(rows, currency)}</section>`;
+}
+function liveBars(rows, currency) {
   const total = rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
-  if (!total) return liveBars(title, rows, currency);
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  return `${rows.length ? rows.map((r) => `<div class="live-breakdown"><div><span>${esc(r.name)}</span><b>${currency ? money(r.value) : r.value} · ${liveShare(r.value, total)}</b></div><div class="live-track"><span style="width:${(Math.max(0, r.value) / max) * 100}%;${/^#[a-f0-9]{6}$/i.test(r.color || "") ? "background:" + r.color : ""}"></span></div>${r.hint ? `<small>${esc(r.hint)}</small>` : ""}</div>`).join("") : '<p class="live-empty">Дані з’являться після оформлення замовлень</p>'}`;
+}
+function livePie(rows, currency) {
+  const total = rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
+  if (!total) return liveBars(rows, currency);
   let start = 0;
   const legend = rows.map((row, index) => {
     const color = `hsl(${(index * 137.508 + 20) % 360} 60% 46%)`;
@@ -27,7 +54,7 @@ function livePie(title, rows, currency) {
     start = end;
     return { segment, row, color };
   });
-  return `<section class="live-card"><h3>${title}</h3><div class="live-pie" aria-hidden="true" style="background:conic-gradient(${legend.map((entry) => entry.segment).join(",")})"></div><ul class="live-pie-legend">${legend.map(({ row, color }) => `<li><span style="background:${color}" aria-hidden="true"></span>${esc(row.name)} <b>${currency ? money(row.value) : row.value}</b></li>`).join("")}</ul></section>`;
+  return `<div class="live-pie-layout"><div class="live-pie" aria-hidden="true" style="background:conic-gradient(${legend.map((entry) => entry.segment).join(",")})"></div><ul class="live-pie-legend">${legend.map(({ row, color }) => `<li><span style="background:${color}" aria-hidden="true"></span>${esc(row.name)} <b>${currency ? money(row.value) : row.value} · ${liveShare(row.value, total)}</b></li>`).join("")}</ul></div>`;
 }
 function liveStatisticsMarkup(r, error = "") {
   const l = r.live,

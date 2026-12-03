@@ -287,7 +287,7 @@ export async function guestOrders(request, env) {
     (await env.DB.prepare("SELECT data FROM products ORDER BY id").all())
       .results,
   );
-  const guest = validateGuestName(input?.guest);
+  const guest = input?.guest == null ? "" : validateGuestName(input.guest);
   const items = validateSelection(input?.items, products),
     now = timestamp();
   if (input.mode !== undefined && !["code", "pay"].includes(input.mode))

@@ -274,7 +274,7 @@ function minuteTimeline(live) {
       minute: "2-digit",
     });
   return `<section class="order-timeline"><h3>Замовлення · хвилинна лінійка</h3><div class="order-timeline-scroll" tabindex="0" aria-label="Хвилинна лінійка"><div class="minute-ruler"><div class="minute-ticks">${Array.from({ length: 60 }, (_, n) => `<time style="left:${(n / 60) * 100}%">${time(start + n * 60000)}</time>`).join("")}</div>${cashes
-    .map((c) => {
+    .map((c, index) => {
       const bins = new Map();
       for (const e of live.events || []) {
         const at =
@@ -285,7 +285,7 @@ function minuteTimeline(live) {
         rows.push(e);
         bins.set(at, rows);
       }
-      return `<div class="minute-lane"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="grid-column:${1 + (at - start) / 60000}"><summary aria-label="${orders.length} замовлень, ${time(at)}">${timelineProducts(orders)}</summary><div><b>${time(at)}</b>${orders.map((e) => `<p>Чек №${e.id}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
+      return `<div class="minute-lane" data-popup-side="${index < cashes.length / 2 ? "above" : "below"}"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="grid-column:${1 + (at - start) / 60000}"><summary aria-label="${orders.length} замовлень, ${time(at)}">${timelineProducts(orders)}</summary><div class="timeline-popup" popover="manual"><b>${time(at)}</b>${orders.map((e) => `<p><strong>${esc(e.guest || "Гість")}</strong> · №${e.id} · ${money(e.payment?.total ?? e.items.filter((i) => i.status !== "cancelled").reduce((total, i) => total + i.qty * i.price, 0))}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
     })
     .join(
       "",
@@ -295,13 +295,11 @@ function minuteTimeline(live) {
 let analyticsGroup = "cash",
   analyticsMetric = "orders",
   analyticsSource = "all",
-  analyticsView = "bars",
   paymentMetric = "amount";
 function analyticsChanged(key, value) {
   if (key === "group") analyticsGroup = value;
   if (key === "metric") analyticsMetric = value;
   if (key === "source") analyticsSource = value;
-  if (key === "view") analyticsView = value;
   if (key === "payment") paymentMetric = value;
   if (liveStatsLast) replaceStatistics(liveStatisticsMarkup(liveStatsLast.r));
 }
@@ -317,9 +315,11 @@ function interactiveAnalytics(r) {
     groups = new Map(),
     minutes = new Map();
   for (const e of events) {
-    const minute = e.created.slice(0, 16),
+    const minute =
+        Math.floor(Date.parse(e.created.replace(" ", "T") + "Z") / 300000) *
+        300000,
       m = minutes.get(minute) || {
-        time: minute.replace(" ", "T") + ":00Z",
+        time: new Date(minute).toISOString(),
         orders: 0,
         qty: 0,
         amount: 0,
@@ -371,13 +371,13 @@ function interactiveAnalytics(r) {
     }
   }
   const timeRows = [];
-  const last = Math.floor(Date.parse(r.live.generated_at) / 60000) * 60000;
+  const last = Math.floor(Date.parse(r.live.generated_at) / 300000) * 300000;
   const first = Math.max(
-    last - 59 * 60000,
+    last - 11 * 300000,
     Math.min(last, ...[...minutes.values()].map((m) => Date.parse(m.time))),
   );
-  for (let at = first; at <= last; at += 60000) {
-    const key = new Date(at).toISOString().slice(0, 16).replace("T", " ");
+  for (let at = first; at <= last; at += 300000) {
+    const key = at;
     timeRows.push(
       minutes.get(key) || {
         time: new Date(at).toISOString(),
@@ -404,11 +404,16 @@ function interactiveAnalytics(r) {
           : 0
         : g[analyticsMetric],
   }));
-  const drinkGroups = new Map();
+  const drinkGroups = new Map(),
+    foodGroups = new Map();
   for (const e of events)
-    for (const i of e.items)
-      if (i.route === "bar" && i.status !== "cancelled")
-        drinkGroups.set(i.name, (drinkGroups.get(i.name) || 0) + i.qty);
+    for (const i of e.items) {
+      if (i.status === "cancelled") continue;
+      const group = i.route === "bar" ? drinkGroups : foodGroups;
+      group.set(i.name, (group.get(i.name) || 0) + i.qty);
+    }
+  const portions = (group) =>
+    [...group].map(([name, value]) => ({ name, value }));
   const totals =
     analyticsSource === "all"
       ? {
@@ -440,7 +445,6 @@ function interactiveAnalytics(r) {
           { name: "Готівка", value: totals.cash_count },
           { name: "Картка", value: totals.card_count },
         ];
-  const comparisonChart = analyticsView === "pie" ? livePie : liveBars;
   return `<section class="live-card"><h3>Порівняння кас, видач і напоїв</h3><div class="row"><select aria-label="Групування" onchange="analyticsChanged('group',this.value)">${options(
     [
       ["cash", "Каси"],
@@ -465,21 +469,68 @@ function interactiveAnalytics(r) {
     )
     .join(
       "",
-    )}</select><select aria-label="Вигляд порівняння" onchange="analyticsChanged('view',this.value)">${options(
-    [
-      ["bars", "Смуги"],
-      ["pie", "Кругова діаграма"],
-    ],
-    analyticsView,
-  )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за останніми 500 чеками поточної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p>${comparisonChart("Порівняння", rows, ["amount", "price"].includes(analyticsMetric))}${liveChart("Час і " + { orders: "кількість замовлень", qty: "порції", amount: "сума", price: "ціна порції" }[analyticsMetric], timeRows, analyticsMetric, ["amount", "price"].includes(analyticsMetric), 60)}${comparisonChart(
-    "Напої · порції",
-    [...drinkGroups].map(([name, value]) => ({ name, value })),
-    false,
-  )}<h3>Спосіб оплати · ${analyticsSource === "all" ? "вся сесія" : "вибрана каса, останні 500 чеків"}</h3><select aria-label="Показник оплати" onchange="analyticsChanged('payment',this.value)">${options(
-    [
-      ["amount", "Сума"],
-      ["count", "Кількість оплат"],
-    ],
-    paymentMetric,
-  )}</select>${comparisonChart("Співвідношення оплат", payments, paymentMetric === "amount")}</section>`;
+    )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за останніми 500 чеками поточної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p></section>${liveBreakdown("comparison", "Порівняння", rows, ["amount", "price"].includes(analyticsMetric))}${liveChart("Час і " + { orders: "кількість замовлень", qty: "порції", amount: "сума", price: "ціна порції" }[analyticsMetric], timeRows, analyticsMetric, ["amount", "price"].includes(analyticsMetric), 300)}${liveBreakdown("drinks", "Напої", portions(drinkGroups), false)}${liveBreakdown("food", "Їжа", portions(foodGroups), false)}${liveBreakdown(
+    "payment",
+    "Оплата",
+    payments,
+    paymentMetric === "amount",
+    `<select aria-label="Показник оплати" onchange="analyticsChanged('payment',this.value)">${options(
+      [
+        ["amount", "Сума"],
+        ["count", "Кількість оплат"],
+      ],
+      paymentMetric,
+    )}</select>`,
+  )}`;
 }
+
+function positionTimelinePopup(slot) {
+  const panel = slot.querySelector(".timeline-popup");
+  const anchor = slot.querySelector("summary").getBoundingClientRect();
+  const above = slot.closest(".minute-lane").dataset.popupSide === "above";
+  panel.style.left =
+    Math.max(8, Math.min(anchor.left, innerWidth - panel.offsetWidth - 8)) +
+    "px";
+  panel.style.top =
+    Math.max(
+      8,
+      Math.min(
+        above ? anchor.top - panel.offsetHeight - 8 : anchor.bottom + 8,
+        innerHeight - panel.offsetHeight - 8,
+      ),
+    ) + "px";
+}
+document.addEventListener(
+  "toggle",
+  (event) => {
+    const slot = event.target;
+    if (!slot.matches?.("[data-timeline-slot]")) return;
+    const panel = slot.querySelector(".timeline-popup");
+    if (!slot.open) {
+      panel.hidePopover?.();
+      return;
+    }
+    document.querySelectorAll("[data-timeline-slot][open]").forEach((other) => {
+      if (other !== slot) other.open = false;
+    });
+    panel.showPopover?.();
+    positionTimelinePopup(slot);
+  },
+  true,
+);
+document.addEventListener("pointerdown", (event) => {
+  if (event.target.closest?.("[data-timeline-slot]")) return;
+  document
+    .querySelectorAll("[data-timeline-slot][open]")
+    .forEach((slot) => (slot.open = false));
+});
+document.addEventListener(
+  "scroll",
+  (event) => {
+    if (event.target.closest?.(".timeline-popup")) return;
+    document
+      .querySelectorAll("[data-timeline-slot][open]")
+      .forEach(positionTimelinePopup);
+  },
+  true,
+);

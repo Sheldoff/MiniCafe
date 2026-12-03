@@ -7,38 +7,34 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#173f35" />
-    <link rel="icon" href="/brand.svg" /><script src="/theme-boot.js"></script>
-    <link rel="apple-touch-icon" href="/brand-512.png">
-<title>МініКафе · Меню</title>
-    <link rel="stylesheet" href="/guest.css?v=3.49" />
+    <link rel="icon" href="/brand.svg" />
+    <script src="/theme-boot.js"></script>
+    <link rel="apple-touch-icon" href="/brand-512.png" />
+    <title>МініКафе · Меню</title>
+    <link rel="stylesheet" href="/guest.css?v=3.69" />
   </head>
   <body>
     <header>
-      <span class="brand"><img src="/brand.svg" width="40" height="40" alt="" /> МініКафе</span>
+      <span class="brand"
+        ><img src="/brand.svg" width="40" height="40" alt="" /> МініКафе</span
+      >
     </header>
     <main>
       <div id="guestStatus" role="status">Завантажуємо меню…</div>
       <section id="guestMenu" hidden>
-        <div class="guest-identity">
-          <label for="guestFullName"
-            >Ім’я та прізвище <small>Обов’язково</small></label
-          >
-          <input
-            id="guestFullName"
-            type="text"
-            autocomplete="name"
-            maxlength="100"
-            required
-            placeholder="Введіть ім’я та прізвище"
-            aria-describedby="guestNameError"
-            enterkeyhint="done"
-          />
-          <small id="guestNameError" role="status" hidden></small>
+        <div
+          id="guestMenuTabs"
+          class="guest-menu-tabs"
+          role="group"
+          aria-label="Категорії меню"
+        >
+          <button type="button" data-menu-route="bar" aria-pressed="true">
+            Напої
+          </button>
+          <button type="button" data-menu-route="instant" aria-pressed="false">
+            Їжа
+          </button>
         </div>
-        <button id="drinkChoice" class="drink-choice" type="button">
-          Вибрати напій <span aria-hidden="true">＋</span>
-        </button>
-        <div id="chosenDrinks"></div>
         <div id="foodList"></div>
       </section>
     </main>
@@ -60,6 +56,6 @@
       <div id="dialogBody"></div>
       <div id="dialogActions"></div>
     </dialog>
-    <script src="/guest.js?v=3.49" defer></script>
+    <script src="/guest.js?v=3.69" defer></script>
   </body>
 </html>

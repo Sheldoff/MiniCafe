@@ -17,10 +17,6 @@ function paymentValue(method) {
   let cash = moneyCents(document.querySelector("#received")),
     card = moneyCents(document.querySelector("#cardPaid")),
     total = orderTotal();
-  if (alternativeCheckout()) {
-    card = method === "card" ? total : 0;
-    if (method === "card") cash = 0;
-  }
   return {
     cash,
     card,
@@ -35,22 +31,10 @@ function changeDueContent() {
   out.classList.remove("payment-error", "change-positive");
   document.querySelector(".payment-box").classList.remove("payment-blocked");
   let p = paidCheckout?.payment || paymentValue();
-  const field = document.querySelector("#received");
-  const expression =
-    alternativeCheckout() && !paidCheckout && field.dataset.checkoutExpression;
-  const entry = Number(field.dataset.checkoutEntry || 0);
-  document.querySelector("#paidSum").textContent = expression
-    ? money((p.cash ?? 0) - entry) + " + " + (entry ? money(entry) : "")
-    : money((p.cash ?? 0) + (p.card ?? 0));
-  const operator = document.querySelector('[data-checkout-key="+"]');
-  if (operator) {
-    operator.textContent = expression ? "=" : "+";
-    operator.setAttribute(
-      "aria-label",
-      expression ? "Підсумувати" : "Додати наступну суму",
-    );
-  }
-  if (!cart.length && !alternativeCheckout()) {
+  document.querySelector("#paidSum").textContent = money(
+    (p.cash ?? 0) + (p.card ?? 0),
+  );
+  if (!cart.length) {
     out.textContent = "До сплати: —";
     return;
   }
@@ -170,111 +154,9 @@ function initializeFields(root = document) {
   decorateMoneyFields(root);
 }
 
-function alternativeCheckout() {
-  return localStorage.getItem("minicafe-checkout") === "alternative";
-}
-
-function setCheckoutMode(mode) {
-  localStorage.setItem("minicafe-checkout", mode);
-}
-
-function checkoutButtons() {
-  const rows = [
-    [7, 8, 9, 500],
-    [4, 5, 6, 200],
-    [1, 2, 3, 100],
-    [0, "+", "erase", 50],
-  ];
-  const keys = rows.flatMap((row) =>
-    row.map((key, column) =>
-      column === 3
-        ? `<button type="button" data-checkout-amount="${key * 100}" aria-label="Додати ${key} грн" onpointerdown="startCheckoutHold(event, this)" onpointermove="moveCheckoutHold(event, this)" onpointerup="cancelCheckoutHold(this)" onpointerleave="cancelCheckoutHold(this)" onpointercancel="cancelCheckoutHold(this)" oncontextmenu="event.preventDefault()" onclick="addCheckoutAmount(event, this)">${key}</button>`
-        : key === "erase"
-          ? `<button type="button" data-checkout-key="erase" aria-label="Стерти останню цифру" title="Утримуйте, щоб очистити суму" onpointerdown="startCheckoutHold(event, this)" onpointermove="moveCheckoutHold(event, this)" onpointerup="cancelCheckoutHold(this)" onpointerleave="cancelCheckoutHold(this)" onpointercancel="cancelCheckoutHold(this)" oncontextmenu="event.preventDefault()" onclick="if(event.detail === 0 || !this.checkoutHeld) checkoutKey('erase')"><svg aria-hidden="true" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H8l-6 7 6 7h13zM11 9l6 6m0-6-6 6"/></svg></button>`
-          : `<button type="button" data-checkout-key="${key}" ${key === "+" ? 'aria-label="Додати наступну суму"' : ""} onclick="checkoutKey(this.dataset.checkoutKey)">${key}</button>`,
-    ),
-  );
-  return `<div class="checkout-keypad" role="group" aria-label="Введення суми">${keys.join("")}</div><div class="checkout-methods"><button type="button" class="primary" data-checkout-pay="cash" onclick="send('cash', false, this)">Готівка</button><button type="button" class="primary" onclick="send('card', false, this)">Карта</button></div>`;
-}
-
-function checkoutKey(key) {
-  if (busy || paidCheckout || giftOrder) return;
-  const field = document.querySelector("#received");
-  const entry = Number(field.dataset.checkoutEntry || 0);
-  if (key === "+") {
-    delete field.dataset.checkoutEntry;
-    if (field.dataset.checkoutExpression)
-      delete field.dataset.checkoutExpression;
-    else field.dataset.checkoutExpression = "true";
-    changeDue();
-    return;
-  }
-  if (key === "erase") {
-    if (field.dataset.checkoutExpression && !entry) {
-      delete field.dataset.checkoutExpression;
-      changeDue();
-      return;
-    }
-    const value = entry || (moneyCents(field) ?? 0);
-    const shorter = Math.floor(value / 1000) * 100;
-    updateCheckoutAmount(shorter - value, shorter, true);
-    return;
-  }
-  const next = entry * 10 + Number(key) * 100;
-  updateCheckoutAmount(next - entry, next, true);
-}
-
-function updateCheckoutAmount(delta, entry = 0, keepExpression = false) {
-  if (busy || paidCheckout || giftOrder) return;
-  const field = document.querySelector("#received");
-  const amount = Math.max(0, (moneyCents(field) ?? 0) + delta);
-  if (amount > 100000000000) return;
-  field.value = (amount / 100).toFixed(2);
-  if (entry) field.dataset.checkoutEntry = String(entry);
-  else delete field.dataset.checkoutEntry;
-  if (!keepExpression) delete field.dataset.checkoutExpression;
-  changeDue();
-}
-
-function startCheckoutHold(event, button) {
-  if (!event.isPrimary || event.button !== 0) return;
-  cancelCheckoutHold(button);
-  button.checkoutHeld = false;
-  button.checkoutStart = [event.clientX, event.clientY];
-  button.checkoutTimer = setTimeout(() => {
-    button.checkoutHeld = true;
-    if (button.dataset.checkoutKey === "erase")
-      updateCheckoutAmount(
-        -(moneyCents(document.querySelector("#received")) ?? 0),
-      );
-    else updateCheckoutAmount(-Number(button.dataset.checkoutAmount));
-  }, 400);
-}
-
-function moveCheckoutHold(event, button) {
-  const start = button.checkoutStart;
-  if (
-    start &&
-    Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 10
-  ) {
-    cancelCheckoutHold(button);
-    button.checkoutHeld = true;
-  }
-}
-
-function cancelCheckoutHold(button) {
-  clearTimeout(button.checkoutTimer);
-  button.checkoutStart = null;
-}
-
-function addCheckoutAmount(event, button) {
-  if (event.detail === 0 || !button.checkoutHeld)
-    updateCheckoutAmount(Number(button.dataset.checkoutAmount));
-}
-
 function showCashSuggestions() {
   const panel = document.querySelector("#cashSuggestions");
-  if (panel?.hidden && !alternativeCheckout() && !paidCheckout && !giftOrder) {
+  if (panel?.hidden && !paidCheckout && !giftOrder) {
     panel.hidden = false;
   }
 }

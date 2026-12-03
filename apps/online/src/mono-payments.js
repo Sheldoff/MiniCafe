@@ -95,18 +95,23 @@ export async function fulfillPayment(env, row) {
       data = JSON.parse(row.data);
     let result;
     try {
-      result = mutate(after, "order", {
-        request: "mono-" + row.id,
-        guest: data.guest,
-        items: data.items.map((p) => ({
-          id: p.id,
-          qty: p.qty,
-          unit_price: p.price,
-        })),
-        cash_given: 0,
-        card_amount: row.total,
-        comment: "Банка monobank · " + row.reference,
-      }).result;
+      result = mutate(
+        after,
+        "order",
+        {
+          request: "mono-" + row.id,
+          guest: data.guest,
+          items: data.items.map((p) => ({
+            id: p.id,
+            qty: p.qty,
+            unit_price: p.price,
+          })),
+          cash_given: 0,
+          card_amount: row.total,
+          comment: "Банка monobank · " + row.reference,
+        },
+        { anonymousOnlinePayment: true },
+      ).result;
     } catch {
       await env.DB.prepare(
         "UPDATE mono_payments SET status='review' WHERE id=? AND status='paid'",

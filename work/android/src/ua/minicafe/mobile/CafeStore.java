@@ -1324,12 +1324,12 @@ public final class CafeStore {
   public synchronized JSONObject createGuestCode(JSONObject input) throws Exception {
     if (!data.optBoolean("public_menu_enabled", false))
       throw new IllegalArgumentException("Гостьове меню закрите");
-    String guest = input.getString("guest").trim().replaceAll("\\s+", " ");
+    String guest = (input.has("guest") ? input.getString("guest") : "").trim().replaceAll("\\s+", " ");
     String[] names = guest.split(" ");
-    if (guest.length() > 100 || names.length < 2 || guest.matches(".*[<>\\p{Cntrl}].*"))
+    if (input.has("guest") && (guest.length() > 100 || names.length < 2 || guest.matches(".*[<>\\p{Cntrl}].*")))
       throw new IllegalArgumentException("Вкажіть ім’я та прізвище");
     for (String name : names)
-      if (!name.matches(".*\\p{L}.*"))
+      if (input.has("guest") && !name.matches(".*\\p{L}.*"))
         throw new IllegalArgumentException("Вкажіть ім’я та прізвище");
     JSONArray inputRows = input.getJSONArray("items"),
         products = publicMenu().getJSONArray("products");

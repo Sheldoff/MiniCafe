@@ -266,11 +266,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         .locator("details[data-timeline-slot]")
         .first()
         .evaluate((el) => (el.open = true));
-      assert(
-        (await page.locator(".order-timeline").innerText()).includes(
-          product.name,
-        ),
-      );
+      const timelineTip = page.locator(".timeline-popup:popover-open");
+      await timelineTip.waitFor();
+      assert((await timelineTip.innerText()).includes(product.name));
       await page.getByLabel("Показник", { exact: true }).selectOption("qty");
       await page
         .getByLabel("Каса для порівняння", { exact: true })
@@ -280,10 +278,10 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         .selectOption("count");
       const comparison = page
         .getByRole("heading", { name: "Порівняння", exact: true })
-        .locator("..");
+        .locator("xpath=ancestor::section[1]");
       assert.equal(
         await comparison.locator(".live-breakdown b").innerText(),
-        "3",
+        "3 · 100%",
       );
       assert.equal(
         await page.locator(".minute-lane details").count(),

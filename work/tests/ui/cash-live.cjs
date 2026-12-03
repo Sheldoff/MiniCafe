@@ -298,9 +298,12 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       );
       await page.locator(".minute-list summary").click();
       await page.locator(".minute-list ol").waitFor({ state: "visible" });
-      await page.getByLabel("Вигляд порівняння").selectOption("pie");
-      assert.equal(await page.locator(".live-pie").count(), 3);
-      await page.getByLabel("Вигляд порівняння").selectOption("bars");
+      const comparisonMode = page.getByRole("button", {
+        name: /^Порівняння ·/,
+      });
+      await comparisonMode.click();
+      assert.equal(await page.locator(".live-pie").count(), 1);
+      await comparisonMode.click();
       assert.equal(
         await page
           .locator(".stats-tabs button")

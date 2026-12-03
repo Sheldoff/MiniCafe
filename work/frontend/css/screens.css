@@ -1296,75 +1296,6 @@ textarea {
   color: var(--text);
 }
 
-.alternative-checkout .pay-fields,
-.cash-grid #send[hidden] {
-  display: none;
-}
-.checkout-keypad,
-.checkout-methods {
-  display: grid;
-  gap: 8px;
-}
-
-.checkout-keypad {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.checkout-keypad button {
-  min-width: 0;
-  min-height: clamp(48px, 11vw, 66px);
-  padding-inline: 4px;
-  border: 2px solid var(--border);
-  border-radius: 7px;
-  background: var(--raised);
-  color: var(--text);
-  font-size: clamp(20px, 5vw, 32px);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  touch-action: manipulation;
-  user-select: none;
-}
-
-.checkout-keypad button[data-checkout-amount] {
-  background: var(--raised);
-  border-color: var(--accent);
-}
-
-.checkout-methods {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.checkout-methods {
-  margin: 12px 0;
-}
-
-.alternative-checkout .checkout-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.payment-box.alternative-checkout .paid-line,
-.payment-box.alternative-checkout #change {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 !important;
-  min-height: 44px;
-  padding: 8px;
-  font-size: 15px;
-  font-weight: 700;
-  text-align: center;
-}
-
-.alternative-checkout #paidSum {
-  font-size: clamp(22px, 6vw, 36px);
-  font-variant-numeric: tabular-nums;
-}
-
-.checkout-mode-settings,
 .checkout-discount-settings {
   margin: 14px 0 0;
   border: 1px solid var(--border);
@@ -1372,34 +1303,10 @@ textarea {
   padding: 12px;
 }
 
-.checkout-mode-options,
 .checkout-discount-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-}
-
-.checkout-mode-options label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 7px 9px;
-  margin: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.checkout-mode-options label:has(input:checked) {
-  border-color: var(--accent);
-  font-weight: 700;
-}
-
-.checkout-mode-options input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--accent);
 }
 
 .cash-guest-row {
@@ -1461,7 +1368,6 @@ textarea {
 }
 .checkout-send-row[hidden],
 #dispatchCheckout[hidden],
-#dispatchSimpleCheckout[hidden],
 #categoryDiscountForm[hidden] {
   display: none;
 }
@@ -1488,10 +1394,6 @@ textarea {
 }
 #cashSuggestions[hidden] {
   display: none;
-}
-.checkout-keypad [data-checkout-key="erase"] svg {
-  display: block;
-  margin-inline: auto;
 }
 #pendingCheckoutList:not([hidden]) {
   display: grid;

@@ -43,21 +43,15 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
         "2",
       );
       await p.locator('#foodList [data-step="-1"]').first().click();
+      await p.locator('[data-menu-route="instant"]').click();
       const food = p.locator('#foodList [data-step="1"]').first();
       if (await food.count()) await food.click();
-      await p.locator("#guestCodeSubmit").click();
+      await p.locator('[data-menu-route="bar"]').click();
       assert.equal(
-        await p.locator("#guestFullName").getAttribute("aria-invalid"),
-        "true",
+        await p.locator("#foodList .quantity").first().innerText(),
+        "1",
       );
-      assert.equal(await p.locator(".code").count(), 0);
-      await p.locator("#guestFullName").fill("Іван");
-      await p.locator("#guestCodeSubmit").click();
-      assert.equal(
-        await p.locator("#guestFullName").getAttribute("aria-invalid"),
-        "true",
-      );
-      await p.locator("#guestFullName").fill("Іван Петренко");
+      assert.equal(await p.locator("#guestFullName").count(), 0);
       await p.locator("#guestCodeSubmit").click();
       await p.locator(".code").waitFor();
       const code = (await p.locator(".code").innerText()).trim();
@@ -105,7 +99,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
         ),
         "loading draft must not remove code",
       );
-      assert.equal(await a.locator("#guest").inputValue(), "Іван Петренко");
+      assert.equal(await a.locator("#guest").inputValue(), "");
       await a.locator("#send").click();
       await a.waitForFunction(() => !busy && cart.length === 0);
       assert.equal(
