@@ -361,3 +361,71 @@
 .timeline-popup p {
   margin: 5px 0;
 }
+
+#statisticsContent,
+.stats-pane,
+.live-dashboard,
+.order-timeline,
+.live-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.live-dashboard {
+  grid-template-columns: minmax(0, 1fr);
+}
+.order-timeline-scroll,
+.live-line-scroll,
+.report-table-wrap {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+
+  overscroll-behavior-x: contain;
+}
+html.cafe-app
+  :is(.order-timeline-scroll, .live-line-scroll, .report-table-wrap) {
+  scrollbar-width: thin;
+}
+html.cafe-app
+  :is(.order-timeline-scroll, .live-line-scroll)::-webkit-scrollbar {
+  display: block;
+  height: 6px;
+}
+:is(.order-timeline-scroll, .live-line-scroll)::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 6px;
+}
+.minute-ruler {
+  min-width: 0;
+  width: calc(var(--minutes) * 76px);
+}
+.minute-lane {
+  display: block;
+  background-size: 76px 100%;
+  background-image: linear-gradient(
+    to right,
+    transparent 75px,
+    var(--border) 75px
+  );
+}
+.minute-lane > details {
+  position: absolute;
+  top: 28px;
+  width: 76px;
+}
+.live-line {
+  display: block;
+  width: 100%;
+  min-width: 340px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.live-line text {
+  fill: currentColor;
+}
+.stats-tabs,
+.stats-heading,
+.stats-history-heading {
+  touch-action: pan-y;
+}

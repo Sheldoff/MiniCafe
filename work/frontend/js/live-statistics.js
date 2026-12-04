@@ -1,16 +1,19 @@
 let liveStatsTimer = null,
   liveStatsLast = null;
-function liveChart(title, rows, key, currency, interval) {
-  const rawMax = Math.max(0, ...rows.map((r) => r[key])),
-    max = Math.max(1, rawMax);
-  const label = (r) =>
-    new Date(r.time).toLocaleString(
-      "uk-UA",
-      interval >= 86400
-        ? { day: "2-digit", month: "2-digit" }
-        : { hour: "2-digit", minute: "2-digit" },
-    );
-  return `<section class="live-card"><h3>${title}</h3>${rows.length ? `<div class="live-axis"><span>${currency ? money(rawMax) : rawMax}</span><span>0</span></div><div class="live-chart" style="--live-columns:${rows.length}">${rows.map((r, i) => `<div class="live-column" title="${esc(label(r))}: ${currency ? money(r[key]) : r[key]}"><span class="live-bar" role="img" aria-label="${esc(label(r))}: ${currency ? money(r[key]) : r[key]}" style="height:${(Math.max(0, r[key]) / max) * 100}%"></span><small>${i === 0 || i === rows.length - 1 || i % Math.max(1, Math.ceil(rows.length / 6)) === 0 ? esc(label(r)) : ""}</small></div>`).join("")}</div>` : '<p class="live-empty">Ще немає замовлень для графіка</p>'}</section>`;
+function liveChart(rows) {
+  const max = Math.max(1, ...rows.map((r) => r.qty));
+  const timestamps = rows.map((r) => Date.parse(r.time));
+  const span = Math.max(300000, timestamps.at(-1) - timestamps[0]);
+  const points = rows.map((r, i) => ({
+    x: 46 + (529 * (timestamps[i] - timestamps[0])) / span,
+    y: 154 - (128 * r.qty) / max,
+    label: new Date(r.time).toLocaleTimeString("uk-UA", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    qty: r.qty,
+  }));
+  return `<section class="live-card"><h3>Час і кількість замовлених позицій</h3>${points.length ? `<div class="live-line-scroll"><svg class="live-line" viewBox="0 0 600 195" role="img" aria-label="Кількість замовлених позицій за п’ять хвилин"><text x="46" y="16">Кількість позицій</text><path d="M46 26V154H575" fill="none" stroke="currentColor"/><text x="39" y="30" text-anchor="end">${max}</text><text x="39" y="158" text-anchor="end">0</text><polyline points="${points.map((p) => p.x + "," + p.y).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2"/>${points.map((p, i) => `<circle cx="${p.x}" cy="${p.y}" r="3" fill="var(--accent)"><title>${p.label} · ${p.qty} шт.</title></circle>${i === 0 || i === points.length - 1 ? `<text x="${p.x}" y="172" text-anchor="middle">${p.label}</text>` : ""}`).join("")}<text x="575" y="189" text-anchor="end">Час · 5 хв</text></svg></div>` : '<p class="live-empty">Ще немає замовлень для графіка</p>'}</section>`;
 }
 function liveShare(value, total) {
   return (total > 0 ? Math.max(0, value) / total : 0).toLocaleString("uk-UA", {
