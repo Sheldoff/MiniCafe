@@ -16,8 +16,25 @@
   <body>
     <header>
       <span class="brand"
-        ><img src="/brand.svg" width="40" height="40" alt="" /> МініКафе</span
+        ><img src="/brand.svg" width="30" height="30" alt="" /> МініКафе</span
       >
+      <button type="button" id="guestCart" aria-label="Відкрити кошик" hidden>
+        <strong id="guestTotal">0,00 ₴</strong>
+        <span class="cart-icon">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <path d="M2 3h3l3 13h11l3-9H6" />
+            <circle cx="9" cy="21" r="1" />
+            <circle cx="18" cy="21" r="1" />
+          </svg>
+          <small id="guestCount">0</small>
+        </span>
+      </button>
     </header>
     <main>
       <div id="guestStatus" role="status">Завантажуємо меню…</div>
