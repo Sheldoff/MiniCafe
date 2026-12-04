@@ -297,7 +297,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         statsTabChange("online");
       });
       await page.locator(".live-dashboard").waitFor();
-      await page.locator(".live-line polyline").waitFor();
+      await page.locator(".live-line circle").first().waitFor();
       const timelineSize = await page.evaluate(() => {
         const order = liveStatsLast.r.live.events[0];
         const make = (date) => ({ ...order, created: date });
