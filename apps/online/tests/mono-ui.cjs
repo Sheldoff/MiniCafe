@@ -55,7 +55,8 @@ const {
         }),
       );
       await p.goto("http://127.0.0.1:8795");
-      await p.locator('#foodList [data-step="1"]').first().click();
+      await p.locator("#foodList .menu-row:not(:disabled)").first().click();
+      await p.locator("#guestCart").click();
       await p.locator("#guestSubmit").click();
       await p.locator("#payInMono").waitFor();
       await p.locator("#paymentHelp summary").click();
@@ -82,6 +83,7 @@ const {
       assert.ok(p.url().startsWith("http://127.0.0.1:8795"));
       assert.match(await p.locator("#paymentStatus").innerText(), /Очікуємо/);
       await p.locator("#dialogClose").click();
+      await p.locator("#guestCart").click();
       await p.locator("#guestSubmit").click();
       assert.equal(created, 1);
       await p.evaluate(() =>
@@ -108,6 +110,13 @@ const {
       );
       paid = true;
       await p.reload();
+      await p.locator("#guestCart").waitFor();
+      assert.equal(
+        await p.locator("#guestDialog").evaluate((el) => el.open),
+        false,
+      );
+      await p.locator("#guestCart").click();
+      await p.locator("#guestSubmit").click();
       await p.waitForFunction(() =>
         document.querySelector("#paymentStatus")?.textContent.includes("№42"),
       );
@@ -118,12 +127,14 @@ const {
         ),
         null,
       );
-      await p.locator('#foodList [data-step="1"]').first().click();
+      await p.locator("#foodList .menu-row:not(:disabled)").first().click();
+      await p.locator("#guestCart").click();
       assert.equal(await p.locator("#guestSubmit").isVisible(), true);
       await p.locator("#guestCodeSubmit").click();
       await p.locator(".code").waitFor();
       assert.equal((await p.locator(".code").innerText()).trim(), "123");
       await p.locator("[data-close]").click();
+      await p.locator("#guestCart").click();
       assert.equal(await p.locator("#guestSubmit").isVisible(), false);
       assert.equal(
         await p.locator("#guestCodeSubmit").innerText(),
