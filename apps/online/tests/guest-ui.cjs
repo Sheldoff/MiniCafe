@@ -29,22 +29,45 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
           headers: { "X-Cafe-Key": key },
           data: { enabled: true },
         });
+      await p.addInitScript(() =>
+        localStorage.setItem(
+          "minicafe-pending-payment",
+          JSON.stringify({
+            token: "a".repeat(64),
+            reference: "MC-OLD",
+            total: 5000,
+            expires: 1,
+          }),
+        ),
+      );
       await p.goto(base + (local ? "/guest" : ""));
+      assert.equal(
+        await p.locator("#guestDialog").evaluate((el) => el.open),
+        false,
+      );
+      assert.equal(
+        await p.evaluate(() =>
+          localStorage.getItem("minicafe-pending-payment"),
+        ),
+        null,
+      );
       await p.locator("#foodList .menu-row").first().waitFor();
       assert.equal(
         await p.getByText("Вхід для працівників", { exact: true }).count(),
         0,
       );
       assert.equal(await p.locator("a.brand").count(), 0);
-      await p.locator('#foodList [data-step="1"]').first().click();
-      await p.locator('#foodList [data-step="1"]').first().click();
+      await p.locator("#foodList .menu-row:not(:disabled)").first().click();
+      await p.locator("#foodList .menu-row:not(:disabled)").first().click();
       assert.equal(
         await p.locator("#foodList .quantity").first().innerText(),
         "2",
       );
-      await p.locator('#foodList [data-step="-1"]').first().click();
+      await p.locator("#guestCart").click();
+      await p.locator('#dialogBody [data-step="-1"]').first().click();
+      await p.locator("#dialogClose").click();
       await p.locator('[data-menu-route="instant"]').click();
-      const food = p.locator('#foodList [data-step="1"]').first();
+      const food = p.locator("#foodList .menu-row:not(:disabled)").first();
       if (await food.count()) await food.click();
       await p.locator('[data-menu-route="bar"]').click();
       assert.equal(
@@ -52,11 +75,13 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
         "1",
       );
       assert.equal(await p.locator("#guestFullName").count(), 0);
+      await p.locator("#guestCart").click();
       await p.locator("#guestCodeSubmit").click();
       await p.locator(".code").waitFor();
       const code = (await p.locator(".code").innerText()).trim();
       assert.match(code, /^\d{3}$/);
       await p.locator("[data-close]").click();
+      await p.locator("#guestCart").click();
       assert.equal(
         await p.locator("#guestCodeSubmit").innerText(),
         "Показати код",
@@ -220,9 +245,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
       }
       await p.screenshot({ path: ".wrangler/guest-code-" + name + ".png" });
       await p.locator("[data-new-order]").click();
-      assert.equal(await p.locator("#guestCodeSubmit").isDisabled(), false);
-      await p.locator("#guestCodeSubmit").click();
-      await p.getByRole("heading", { name: "Оберіть позиції" }).waitFor();
+      await p.locator("#guestCart").click();
+      assert.equal(await p.locator("#guestCodeSubmit").isDisabled(), true);
+      assert.equal(await p.locator("#guestCount").innerText(), "0");
       assert.deepEqual(errors, []);
       console.log(
         "PASS " +

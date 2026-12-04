@@ -351,3 +351,82 @@ dialog::backdrop {
   overflow-wrap: anywhere;
   flex: 1;
 }
+
+header {
+  min-height: 52px;
+  padding-block: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+header .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+}
+#guestCart {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 8px;
+}
+#guestCart[hidden] {
+  display: none;
+}
+.cart-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 26px;
+}
+.cart-icon svg {
+  width: 22px;
+  height: 22px;
+}
+#guestCount,
+.tile-quantity {
+  background: var(--accent);
+  color: var(--on);
+  border-radius: 999px;
+  text-align: center;
+  font-size: 11px;
+  min-width: 17px;
+  padding: 1px 4px;
+}
+#guestCount {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+}
+#guestMenu {
+  touch-action: pan-y;
+}
+#foodList .menu-row {
+  position: relative;
+  text-align: start;
+  padding-bottom: 24px;
+}
+.tile-quantity {
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+}
+.guest-cart-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.guest-cart-row small {
+  display: block;
+  color: var(--muted);
+}
+.guest-cart-row .qty-controls {
+  flex: none;
+}

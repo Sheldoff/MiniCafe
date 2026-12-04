@@ -413,10 +413,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         const image = document.querySelector(".guest-product-photo");
         return image?.complete && image.naturalWidth > 0;
       });
-      await guest.locator("#guestCodeSubmit").click();
-      await guest.getByRole("heading", { name: "Оберіть позиції" }).waitFor();
-      await guest.locator("#dialogActions [data-close]").click();
-      await guest.locator('#foodList [data-step="1"]').first().click();
+      await guest.locator("#foodList .menu-row:not(:disabled)").first().click();
+      await guest.locator("#guestCart").click();
+      assert.equal(await guest.locator("#guestSubmit").isVisible(), false);
       await guest.locator("#guestCodeSubmit").click();
       await guest.locator(".code").waitFor();
       assert.match(

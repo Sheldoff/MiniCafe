@@ -11,13 +11,30 @@
     <script src="/theme-boot.js"></script>
     <link rel="apple-touch-icon" href="/brand-512.png" />
     <title>МініКафе · Меню</title>
-    <link rel="stylesheet" href="/guest.css?v=3.69" />
+    <link rel="stylesheet" href="/guest.css?v=3.71" />
   </head>
   <body>
     <header>
       <span class="brand"
-        ><img src="/brand.svg" width="40" height="40" alt="" /> МініКафе</span
+        ><img src="/brand.svg" width="30" height="30" alt="" /> МініКафе</span
       >
+      <button type="button" id="guestCart" aria-label="Відкрити кошик" hidden>
+        <strong id="guestTotal">0,00 ₴</strong>
+        <span class="cart-icon">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <path d="M2 3h3l3 13h11l3-9H6" />
+            <circle cx="9" cy="21" r="1" />
+            <circle cx="18" cy="21" r="1" />
+          </svg>
+          <small id="guestCount">0</small>
+        </span>
+      </button>
     </header>
     <main>
       <div id="guestStatus" role="status">Завантажуємо меню…</div>
@@ -38,16 +55,6 @@
         <div id="foodList"></div>
       </section>
     </main>
-    <footer id="checkout" hidden>
-      <div class="checkout-total">
-        <span>Разом <small id="guestCount"></small></span
-        ><strong id="guestTotal">0,00 ₴</strong>
-      </div>
-      <button id="guestCodeSubmit" disabled>Створити код для каси</button>
-      <button id="guestSubmit" class="primary" disabled>
-        Оформити замовлення
-      </button>
-    </footer>
     <dialog id="guestDialog" aria-labelledby="guestDialogTitle">
       <div class="dialog-heading">
         <h2 id="guestDialogTitle"></h2>
@@ -56,6 +63,6 @@
       <div id="dialogBody"></div>
       <div id="dialogActions"></div>
     </dialog>
-    <script src="/guest.js?v=3.69" defer></script>
+    <script src="/guest.js?v=3.71" defer></script>
   </body>
 </html>
