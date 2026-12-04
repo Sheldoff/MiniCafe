@@ -69,7 +69,6 @@ export function liveSession(orders, active = false, ended = "") {
   return {
     events: [...orders]
       .sort((a, b) => a.created.localeCompare(b.created))
-      .slice(-500)
       .map((o) => ({
         id: o.id,
         guest: o.guest || "",

@@ -203,6 +203,18 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         ).products.find((p) => p.id === food.id).stock_by_cash,
         { cash: 0, [cash2]: 14, [cash3]: 8 },
       );
+      await drinkCategory.click({ delay: 560 });
+      await stockDialog.waitFor();
+      await stockDialog.locator(`[data-stock-id="${drink.id}"]`).fill("99");
+      await page.locator("#orderDialog").click({ position: { x: 2, y: 2 } });
+      await stockDialog.waitFor({ state: "detached" });
+      assert.equal(
+        await page.evaluate(
+          (id) => productCashStock(data.products.find((p) => p.id === id)),
+          drink.id,
+        ),
+        7,
+      );
       const mixed = {
         request: "cash-live-mixed-" + name,
         location_id: cash2,
@@ -285,6 +297,24 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         statsTabChange("online");
       });
       await page.locator(".live-dashboard").waitFor();
+      await page.locator(".live-line circle").first().waitFor();
+      const timelineSize = await page.evaluate(() => {
+        const order = liveStatsLast.r.live.events[0];
+        const make = (date) => ({ ...order, created: date });
+        const box = document.createElement("div");
+        box.innerHTML = minuteTimeline({
+          events: [make("2026-01-01 09:00:00"), make("2026-01-01 10:15:00")],
+        });
+        return [...box.querySelectorAll(".minute-ticks time")].map(
+          (el) => el.textContent,
+        ).length;
+      });
+      assert.equal(timelineSize, 76);
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
       const mixedMarker = page
         .locator(".minute-lane details summary")
         .filter({ hasText: "🥐" });

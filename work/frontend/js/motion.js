@@ -61,6 +61,20 @@ function revealPage() {
 
 function openOrderDialog(box) {
   box.returnFocus = document.activeElement;
+  box.addEventListener("click", (event) => {
+    if (
+      event.target !== box ||
+      additionalExpenseBusy ||
+      (calculatorBusy && box.querySelector("#calcConfirmApply")?.disabled) ||
+      box.querySelector('button[type="submit"]:disabled')
+    )
+      return;
+    const cancel = [...box.querySelectorAll("button")].find(
+      (button) => button.textContent.trim() === "Скасувати",
+    );
+    if (cancel) cancel.click();
+    else closeOrderDialog();
+  });
   box.dialogMotion = motion(box, [{ opacity: 0 }, { opacity: 1 }], 140);
   let card = box.querySelector(".order-dialog-card");
   card.dialogMotion = appear(card, 160);

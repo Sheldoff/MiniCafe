@@ -103,9 +103,9 @@ function statisticsGestureBlocked(target) {
     busy ||
     document.body.classList.contains("drawer-open") ||
     !!document.querySelector("#orderDialog") ||
-    !target.closest("#main") ||
+    !target.closest?.("#main") ||
     !!target.closest(
-      "input,textarea,select,button,a,[contenteditable=true],.order-timeline-scroll,.report-table,.report-table-wrap",
+      "input,textarea,select,button:not(.stats-tabs button),a,[contenteditable=true],.live-line-scroll,.order-timeline-scroll,.report-table,.report-table-wrap",
     )
   );
 }
@@ -135,7 +135,7 @@ document.addEventListener(
     if (!g) return;
     if (
       event.touches.length !== 1 ||
-      statisticsGestureBlocked(event.target) ||
+      view !== "history" ||
       statsTab !== g.tab
     ) {
       statisticsGesture = null;
@@ -169,12 +169,11 @@ document.addEventListener(
     event.stopImmediatePropagation();
     statisticsClickUntil = Date.now() + 350;
     const touch = [...event.changedTouches].find((t) => t.identifier === g.id);
-    if (!touch || statisticsGestureBlocked(event.target) || statsTab !== g.tab)
-      return;
+    if (!touch || view !== "history" || statsTab !== g.tab) return;
     const dx = touch.clientX - g.x,
       dy = touch.clientY - g.y;
     if (
-      Math.abs(dx) < Math.max(60, Math.min(100, innerWidth * 0.15)) ||
+      Math.abs(dx) < Math.max(44, Math.min(80, innerWidth * 0.13)) ||
       Math.abs(dx) < Math.abs(dy) * 1.5 ||
       performance.now() - g.started > 1200
     )
@@ -259,37 +258,58 @@ function timelineProducts(orders) {
 }
 
 function minuteTimeline(live) {
-  const end = Math.floor(Date.parse(live.generated_at) / 60000) * 60000,
-    start = end - 59 * 60000;
+  const list = [...(live.events || [])].sort(
+    (a, b) => b.created.localeCompare(a.created) || b.id - a.id,
+  );
+  if (!list.length)
+    return '<section class="order-timeline"><h3>Хвилинна лінійка</h3><p>У цій сесії ще немає замовлень.</p></section>';
+  const minute = (order) =>
+    Math.floor(Date.parse(order.created.replace(" ", "T") + "Z") / 60000);
+  const start = minute(list.at(-1)),
+    end = minute(list[0]),
+    columns = end - start + 1;
+  const step = Math.max(1, Math.ceil(columns / 600));
+  const ticks = Array.from(
+    { length: Math.ceil((columns - 1) / step) },
+    (_, index) => index * step,
+  );
+  ticks.push(columns - 1);
   const cashes = allLocations().filter((l) => l.kind === "cash");
-  const list = (live.events || [])
-    .filter((e) => {
-      const at = Date.parse(e.created.replace(" ", "T") + "Z");
-      return at >= start && at < end + 60000;
-    })
-    .sort((a, b) => b.created.localeCompare(a.created) || b.id - a.id);
+  for (const order of list)
+    if (!cashes.some((cash) => cash.id === order.cash_location))
+      cashes.push({ id: order.cash_location, name: "Архівна каса" });
   const time = (t) =>
     new Date(t).toLocaleTimeString("uk-UA", {
       hour: "2-digit",
       minute: "2-digit",
     });
-  return `<section class="order-timeline"><h3>Замовлення · хвилинна лінійка</h3><div class="order-timeline-scroll" tabindex="0" aria-label="Хвилинна лінійка"><div class="minute-ruler"><div class="minute-ticks">${Array.from({ length: 60 }, (_, n) => `<time style="left:${(n / 60) * 100}%">${time(start + n * 60000)}</time>`).join("")}</div>${cashes
+  return `<section class="order-timeline"><h3>Замовлення · хвилинна лінійка</h3><div class="order-timeline-scroll" tabindex="0" aria-label="Хвилинна лінійка"><div class="minute-ruler" style="--minutes:${columns}"><div class="minute-ticks">${ticks.map((n) => `<time style="left:${(n / columns) * 100}%">${time((start + n) * 60000)}</time>`).join("")}</div>${cashes
     .map((c, index) => {
       const bins = new Map();
-      for (const e of live.events || []) {
-        const at =
-          Math.floor(Date.parse(e.created.replace(" ", "T") + "Z") / 60000) *
-          60000;
+      for (const e of list) {
+        const at = minute(e);
         if (e.cash_location !== c.id || at < start || at > end) continue;
         const rows = bins.get(at) || [];
         rows.push(e);
         bins.set(at, rows);
       }
-      return `<div class="minute-lane" data-popup-side="${index < cashes.length / 2 ? "above" : "below"}"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="grid-column:${1 + (at - start) / 60000}"><summary aria-label="${orders.length} замовлень, ${time(at)}">${timelineProducts(orders)}</summary><div class="timeline-popup" popover="manual"><b>${time(at)}</b>${orders.map((e) => `<p><strong>${esc(e.guest || "Гість")}</strong> · №${e.id} · ${money(e.payment?.total ?? e.items.filter((i) => i.status !== "cancelled").reduce((total, i) => total + i.qty * i.price, 0))}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
+      const rows = Math.max(
+        1,
+        ...[...bins.values()].map((orders) =>
+          Math.ceil(
+            orders.reduce(
+              (sum, order) =>
+                sum + order.items.reduce((n, item) => n + item.qty, 0),
+              0,
+            ) / 3,
+          ),
+        ),
+      );
+      return `<div class="minute-lane" style="min-height:${32 + rows * 24}px" data-popup-side="${index < cashes.length / 2 ? "above" : "below"}"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="left:${((at - start) / columns) * 100}%"><summary aria-label="${orders.length} замовлень, ${time(at * 60000)}">${timelineProducts(orders)}</summary><div class="timeline-popup" popover="manual"><b>${time(at * 60000)}</b>${orders.map((e) => `<p><strong>${esc(e.guest || "Гість")}</strong> · №${e.id} · ${money(e.payment?.total ?? e.items.filter((i) => i.status !== "cancelled").reduce((total, i) => total + i.qty * i.price, 0))}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
     })
     .join(
       "",
-    )}</div></div><p class="muted">Остання година · крок 1 хв · до 500 останніх чеків. Натисніть іконки, щоб переглянути позиції.</p><details class="minute-list"><summary>Замовлення за останню годину списком</summary><ol>${list.map((e) => `<li><b>${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</b> · ${esc(locationInfo(e.cash_location)?.name || "Архівна каса")} · №${e.id} <span>${e.items.map((i) => `${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " (скасовано)" : ""}`).join(", ")}</span></li>`).join("")}</ol>${list.length ? "" : '<p class="muted">Замовлень немає</p>'}</details></section>`;
+    )}</div></div><p class="muted">Від першого до останнього замовлення · крок 1 хв. Натисніть іконки, щоб переглянути позиції.</p><details class="minute-list"><summary>Замовлення сесії списком</summary><ol>${list.map((e) => `<li><b>${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</b> · ${esc(locationInfo(e.cash_location)?.name || "Архівна каса")} · №${e.id} <span>${e.items.map((i) => `${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " (скасовано)" : ""}`).join(", ")}</span></li>`).join("")}</ol>${list.length ? "" : '<p class="muted">Замовлень немає</p>'}</details></section>`;
 }
 
 let analyticsGroup = "cash",
@@ -371,22 +391,17 @@ function interactiveAnalytics(r) {
     }
   }
   const timeRows = [];
-  const last = Math.floor(Date.parse(r.live.generated_at) / 300000) * 300000;
-  const first = Math.max(
-    last - 11 * 300000,
-    Math.min(last, ...[...minutes.values()].map((m) => Date.parse(m.time))),
-  );
-  for (let at = first; at <= last; at += 300000) {
-    const key = at;
-    timeRows.push(
-      minutes.get(key) || {
-        time: new Date(at).toISOString(),
-        orders: 0,
+  for (const at of [...minutes.keys()].sort((a, b) => a - b)) {
+    const previous = Date.parse(timeRows.at(-1)?.time);
+    if (at - previous > 300000) {
+      timeRows.push({
+        time: new Date(previous + 300000).toISOString(),
         qty: 0,
-        amount: 0,
-        price: 0,
-      },
-    );
+      });
+      if (at - previous > 600000)
+        timeRows.push({ time: new Date(at - 300000).toISOString(), qty: 0 });
+    }
+    timeRows.push(minutes.get(at));
   }
   const options = (values, selected) =>
     values
@@ -469,7 +484,7 @@ function interactiveAnalytics(r) {
     )
     .join(
       "",
-    )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за останніми 500 чеками поточної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p></section>${liveBreakdown("comparison", "Порівняння", rows, ["amount", "price"].includes(analyticsMetric))}${liveChart("Час і " + { orders: "кількість замовлень", qty: "порції", amount: "сума", price: "ціна порції" }[analyticsMetric], timeRows, analyticsMetric, ["amount", "price"].includes(analyticsMetric), 300)}${liveBreakdown("drinks", "Напої", portions(drinkGroups), false)}${liveBreakdown("food", "Їжа", portions(foodGroups), false)}${liveBreakdown(
+    )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за чеками вибраної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p></section>${liveBreakdown("comparison", "Порівняння", rows, ["amount", "price"].includes(analyticsMetric))}${liveChart(timeRows)}${liveBreakdown("drinks", "Напої", portions(drinkGroups), false)}${liveBreakdown("food", "Їжа", portions(foodGroups), false)}${liveBreakdown(
     "payment",
     "Оплата",
     payments,
