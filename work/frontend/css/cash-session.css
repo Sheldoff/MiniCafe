@@ -374,6 +374,9 @@
 .live-dashboard {
   grid-template-columns: minmax(0, 1fr);
 }
+#statisticsContent {
+  overflow-x: clip;
+}
 .order-timeline-scroll,
 .live-line-scroll,
 .report-table-wrap {
