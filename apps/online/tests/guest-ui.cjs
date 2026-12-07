@@ -63,6 +63,54 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
       await p.waitForFunction(() => window.scrollY > 0);
       await p.setViewportSize({ width: 390, height: 844 });
       await p.evaluate(() => window.scrollTo(0, 0));
+      const cdp = name === "Chrome" ? await p.context().newCDPSession(p) : null;
+      for (const [start, end, route] of [
+        [340, 170, "instant"],
+        [2, 170, "bar"],
+      ]) {
+        if (cdp) {
+          for (const [type, x] of [
+            ["touchStart", start],
+            ["touchMove", (start + end) / 2],
+            ["touchMove", end],
+            ["touchEnd", null],
+          ]) {
+            await cdp.send("Input.dispatchTouchEvent", {
+              type,
+              touchPoints: x === null ? [] : [{ x, y: 155 }],
+            });
+          }
+        } else {
+          await p.evaluate(
+            ([start, end]) => {
+              const target = document.elementFromPoint(start, 155);
+              const dispatch = (type, x) => {
+                const point = { identifier: 0, clientX: x, clientY: 155 };
+                const event = new Event(type, {
+                  bubbles: true,
+                  cancelable: true,
+                });
+                Object.defineProperties(event, {
+                  touches: { value: type === "touchend" ? [] : [point] },
+                  changedTouches: { value: [point] },
+                });
+                target.dispatchEvent(event);
+              };
+              dispatch("touchstart", start);
+              dispatch("touchmove", (start + end) / 2);
+              dispatch("touchend", end);
+            },
+            [start, end],
+          );
+        }
+        assert.equal(
+          await p
+            .locator('[data-menu-route="' + route + '"]')
+            .getAttribute("aria-pressed"),
+          "true",
+        );
+      }
+      assert.equal(await p.locator("#guestCount").innerText(), "0");
 
       await p.locator("#foodList .menu-row:not(:disabled)").first().click();
       await p.locator("#foodList .menu-row:not(:disabled)").first().click();

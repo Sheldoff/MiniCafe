@@ -285,53 +285,131 @@ function showDialog(title, body, actions, view = "") {
   if (view === "code" || view === "confirm")
     $("#dialogActions button")?.focus();
 }
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let menuAnimation;
+let countAnimation;
+
+function switchMenu(route) {
+  if (route === menuRoute) return;
+  const offset = route === "instant" ? 24 : -24;
+  menuRoute = route;
+  drawMenu();
+  const tabs = $("#guestMenuTabs");
+  if (
+    tabs.getBoundingClientRect().top <
+    $("header").getBoundingClientRect().bottom
+  )
+    tabs.scrollIntoView({ block: "start" });
+  menuAnimation?.cancel();
+  if (!reducedMotion.matches) {
+    menuAnimation = $("#foodList").animate(
+      [
+        { opacity: 0.35, transform: "translateX(" + offset + "px)" },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 220, easing: "ease-out" },
+    );
+  }
+}
+
 $("#guestMenuTabs").onclick = (event) => {
   const tab = event.target.closest("[data-menu-route]");
-  if (!tab) return;
-  menuRoute = tab.dataset.menuRoute;
-  drawMenu();
+  if (tab) switchMenu(tab.dataset.menuRoute);
 };
-let swipeStart = null;
-let ignoreMenuClickUntil = 0;
-$("#guestMenu").addEventListener(
+
+let swipe = null;
+document.addEventListener(
   "touchstart",
-  (e) => {
-    swipeStart =
-      e.touches.length === 1
-        ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
-        : null;
+  (event) => {
+    swipe = null;
+    if (
+      $("#guestMenu").hidden ||
+      $("#guestDialog").open ||
+      event.touches.length !== 1
+    )
+      return;
+    const touch = event.touches[0];
+    swipe = {
+      id: touch.identifier,
+      x: touch.clientX,
+      y: touch.clientY,
+      horizontal: false,
+    };
   },
   { passive: true },
 );
-$("#guestMenu").addEventListener("touchcancel", () => {
-  swipeStart = null;
-});
-$("#guestMenu").addEventListener(
+document.addEventListener(
+  "touchmove",
+  (event) => {
+    if (!swipe || event.touches.length !== 1) {
+      swipe = null;
+      return;
+    }
+    const touch = event.touches[0];
+    const dx = Math.abs(touch.clientX - swipe.x);
+    const dy = Math.abs(touch.clientY - swipe.y);
+    if (!swipe.horizontal && Math.max(dx, dy) >= 10) {
+      if (dx < dy * 1.5) {
+        swipe = null;
+        return;
+      }
+      swipe.horizontal = true;
+    }
+    if (swipe.horizontal && event.cancelable) event.preventDefault();
+  },
+  { passive: false },
+);
+document.addEventListener(
+  "touchcancel",
+  () => {
+    swipe = null;
+  },
+  { passive: true },
+);
+document.addEventListener(
   "touchend",
-  (e) => {
-    const start = swipeStart;
-    swipeStart = null;
-    if (!start || e.touches.length || e.changedTouches.length !== 1) return;
-    const touch = e.changedTouches[0];
-    const dx = touch.clientX - start.x,
-      dy = touch.clientY - start.y;
+  (event) => {
+    const start = swipe;
+    swipe = null;
+    if (!start || event.touches.length || $("#guestDialog").open) return;
+    const touch = event.changedTouches[0];
+    if (!touch || touch.identifier !== start.id) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
     if (Math.abs(dx) < 48 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
-    ignoreMenuClickUntil = performance.now() + 350;
-    menuRoute = dx < 0 ? "instant" : "bar";
-    drawMenu();
+    if (event.cancelable) event.preventDefault();
+    switchMenu(dx < 0 ? "instant" : "bar");
   },
-  { passive: true },
+  { passive: false },
 );
+
+function animateAdd(tile) {
+  if (reducedMotion.matches) return;
+  tile.animate([{ transform: "scale(0.96)" }, { transform: "scale(1)" }], {
+    duration: 210,
+    easing: "ease-out",
+  });
+  countAnimation?.cancel();
+  countAnimation = $("#guestCount").animate(
+    [
+      { transform: "scale(1)" },
+      { transform: "scale(1.35)", offset: 0.4 },
+      { transform: "scale(1)" },
+    ],
+    { duration: 260, easing: "ease-out" },
+  );
+}
+
 $("#foodList").onclick = (e) => {
   const tile = e.target.closest("[data-id]");
-  if (!tile || performance.now() < ignoreMenuClickUntil) return;
+  if (!tile) return;
   const id = Number(tile.dataset.id);
   if (!changeQty(id, 1)) return;
   tile.outerHTML = row(products.find((p) => p.id === id));
-  $("#foodList")
-    .querySelector(`[data-id="${id}"]`)
-    ?.focus({ preventScroll: true });
+  const updated = $("#foodList").querySelector('[data-id="' + id + '"]');
+  updated.focus({ preventScroll: true });
   drawSummary();
+  animateAdd(updated);
 };
 $("#dialogBody").onclick = (e) => {
   const line = e.target.closest("[data-id]"),
