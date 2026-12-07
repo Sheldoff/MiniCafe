@@ -3,6 +3,7 @@
     16px/1.45 system-ui,
     sans-serif;
   color-scheme: light;
+  touch-action: pan-y pinch-zoom;
   --page: #f5f4ef;
   --surface: #fffdf8;
   --text: #183d31;
@@ -84,6 +85,7 @@ main {
   margin-inline: auto;
   flex: 1;
   min-height: 0;
+  overflow-x: clip;
   padding: 14px max(16px, env(safe-area-inset-right)) 18px
     max(16px, env(safe-area-inset-left));
 }
@@ -361,6 +363,7 @@ dialog::backdrop {
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   margin-bottom: 12px;
+  scroll-margin-top: 54px;
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -385,7 +388,6 @@ dialog::backdrop {
   overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: var(--tile-copy-gap);
   padding: var(--tile-copy-padding);
   font-size: var(--tile-copy-size);
@@ -393,10 +395,9 @@ dialog::backdrop {
 }
 #foodList .item-name b {
   min-height: var(--tile-label-height);
-  display: flex;
-  align-items: flex-end;
 }
 #foodList .item-name small {
+  margin-top: auto;
   padding-inline-end: 23px;
   font-size: inherit;
   font-weight: 650;
@@ -467,9 +468,6 @@ header .brand {
   position: absolute;
   right: -4px;
   bottom: -4px;
-}
-#guestMenu {
-  touch-action: pan-y;
 }
 .tile-quantity {
   position: absolute;
