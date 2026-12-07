@@ -11,6 +11,10 @@
   --accent: #215943;
   --on: #fff;
   --raised: #eaf0e3;
+  --header: #173f35;
+  --header-text: #fff;
+  --visual: #f4f3ec;
+  --backdrop: #061a1466;
   --safe-bottom: env(
     safe-area-max-inset-bottom,
     env(safe-area-inset-bottom, 0px)
@@ -60,18 +64,19 @@ a:focus-visible,
 }
 header {
   flex-shrink: 0;
-  width: min(100%, 760px);
-  margin-inline: auto;
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--page);
-  padding: 20px max(18px, env(safe-area-inset-left));
+  background: var(--header);
+  color: var(--header-text);
+  border-bottom: 1px solid var(--line);
+  padding-inline: max(16px, env(safe-area-inset-left), (100% - 724px) / 2)
+    max(16px, env(safe-area-inset-right), (100% - 724px) / 2);
 }
 .brand {
   font-size: 24px;
   font-weight: 750;
-  color: var(--text);
+  color: inherit;
   text-decoration: none;
 }
 main {
@@ -79,7 +84,8 @@ main {
   margin-inline: auto;
   flex: 1;
   min-height: 0;
-  padding: 0 max(18px, env(safe-area-inset-left)) 18px;
+  padding: 14px max(16px, env(safe-area-inset-right)) 18px
+    max(16px, env(safe-area-inset-left));
 }
 #guestStatus {
   color: var(--muted);
@@ -197,7 +203,7 @@ dialog[open] {
   animation: appear 0.16s ease-out;
 }
 dialog::backdrop {
-  background: #061a14a6;
+  background: var(--backdrop);
 }
 .dialog-heading {
   display: flex;
@@ -282,8 +288,12 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
-  padding: 7px;
+  gap: 0;
+  padding: 0;
+  min-width: 0;
+  position: relative;
+  text-align: start;
+  overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -292,14 +302,15 @@ dialog::backdrop {
 .guest-product-placeholder {
   width: 100%;
   height: 88px;
-  object-fit: cover;
-  border-radius: 10px;
+  object-fit: contain;
+  background: var(--visual);
+  border-bottom: 1px solid var(--line);
 }
 .guest-product-placeholder {
   display: grid;
   place-items: center;
-  background: var(--raised);
-  font-size: 42px;
+  background: linear-gradient(145deg, var(--visual), var(--raised));
+  font-size: 36px;
 }
 #foodList .qty-controls {
   justify-content: space-between;
@@ -327,30 +338,47 @@ dialog::backdrop {
 .guest-menu-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
 }
 .guest-menu-tabs button {
   min-height: 44px;
+  border-color: transparent;
+  background: transparent;
   font-weight: 700;
 }
 .guest-menu-tabs button[aria-pressed="true"] {
   background: var(--accent);
-  color: var(--on-accent, white);
+  color: var(--on);
 }
 .guest-empty {
   grid-column: 1 / -1;
   padding-block: 16px;
   color: var(--muted);
 }
-#foodList .menu-row {
-  min-width: 0;
-}
 #foodList .item-name {
   overflow-wrap: anywhere;
   flex: none;
   margin-top: auto;
-  padding-inline-end: 27px;
+  padding: 8px 34px 8px 10px;
+}
+#foodList .item-name small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 650;
+}
+@media (hover: hover) {
+  #foodList .menu-row:not(:disabled):hover {
+    border-color: var(--accent);
+    background: var(--visual);
+  }
+}
+#foodList .menu-row:not(:disabled):active {
+  background: var(--raised);
 }
 
 header {
@@ -373,6 +401,13 @@ header .brand {
   gap: 8px;
   min-height: 40px;
   padding: 4px 8px;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  background: transparent;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+#guestCart:focus-visible {
+  outline-color: var(--header-text);
 }
 #guestCart[hidden] {
   display: none;
@@ -406,14 +441,15 @@ header .brand {
 #guestMenu {
   touch-action: pan-y;
 }
-#foodList .menu-row {
-  position: relative;
-  text-align: start;
-}
 .tile-quantity {
   position: absolute;
-  right: 8px;
+  right: 7px;
   bottom: 7px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 8px;
 }
 .guest-cart-row {
   display: flex;
@@ -456,6 +492,11 @@ header .brand {
 
 #guestDialog[data-view="cart"] {
   padding: 16px;
+}
+#guestDialog[data-view="cart"] .checkout-total {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--raised);
 }
 #guestDialog[data-view="cart"] #dialogActions {
   margin-top: 16px;
