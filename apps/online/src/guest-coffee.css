@@ -8,4 +8,13 @@
   --accent: #78563f;
   --on: #fff4df;
   --raised: #f0e3cc;
+  --header: #4b3022;
+  --header-text: #fff4df;
+  --visual: #f7f1e6;
+  --backdrop: #21191473;
+}
+
+:root[data-palette="mono"] {
+  --header: #202020;
+  --header-text: #fff;
 }
