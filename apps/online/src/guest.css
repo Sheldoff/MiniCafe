@@ -28,8 +28,8 @@
 }
 body {
   margin: 0;
-  height: 100vh;
-  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--page);
@@ -62,6 +62,10 @@ header {
   flex-shrink: 0;
   width: min(100%, 760px);
   margin-inline: auto;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--page);
   padding: 20px max(18px, env(safe-area-inset-left));
 }
 .brand {
@@ -75,7 +79,6 @@ main {
   margin-inline: auto;
   flex: 1;
   min-height: 0;
-  overflow: auto;
   padding: 0 max(18px, env(safe-area-inset-left)) 18px;
 }
 #guestStatus {
@@ -170,7 +173,6 @@ footer > * {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
 }
 .checkout-total small {
   color: var(--muted);
@@ -280,8 +282,8 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
-  padding: 10px;
+  gap: 5px;
+  padding: 7px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -289,7 +291,7 @@ dialog::backdrop {
 .guest-product-photo,
 .guest-product-placeholder {
   width: 100%;
-  height: 140px;
+  height: 88px;
   object-fit: cover;
   border-radius: 10px;
 }
@@ -298,9 +300,6 @@ dialog::backdrop {
   place-items: center;
   background: var(--raised);
   font-size: 42px;
-}
-#foodList .item-name {
-  flex: 1;
 }
 #foodList .qty-controls {
   justify-content: space-between;
@@ -349,7 +348,9 @@ dialog::backdrop {
 }
 #foodList .item-name {
   overflow-wrap: anywhere;
-  flex: 1;
+  flex: none;
+  margin-top: auto;
+  padding-inline-end: 27px;
 }
 
 header {
@@ -408,7 +409,6 @@ header .brand {
 #foodList .menu-row {
   position: relative;
   text-align: start;
-  padding-bottom: 24px;
 }
 .tile-quantity {
   position: absolute;
@@ -429,4 +429,34 @@ header .brand {
 }
 .guest-cart-row .qty-controls {
   flex: none;
+}
+
+.guest-code-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 0;
+}
+.guest-code-meta span:last-child {
+  margin-inline-start: auto;
+  text-align: end;
+}
+#guestHint {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(12px + var(--safe-bottom));
+  z-index: 2;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on);
+}
+
+#guestDialog[data-view="cart"] {
+  padding: 16px;
+}
+#guestDialog[data-view="cart"] #dialogActions {
+  margin-top: 16px;
 }

@@ -11,7 +11,7 @@
     <script src="/theme-boot.js"></script>
     <link rel="apple-touch-icon" href="/brand-512.png" />
     <title>МініКафе · Меню</title>
-    <link rel="stylesheet" href="/guest.css?v=3.71" />
+    <link rel="stylesheet" href="/guest.css?v=3.72" />
   </head>
   <body>
     <header>
@@ -19,7 +19,7 @@
         ><img src="/brand.svg" width="30" height="30" alt="" /> МініКафе</span
       >
       <button type="button" id="guestCart" aria-label="Відкрити кошик" hidden>
-        <strong id="guestTotal">0,00 ₴</strong>
+        <strong id="guestTotal">0 ₴</strong>
         <span class="cart-icon">
           <svg
             viewBox="0 0 24 24"
@@ -55,6 +55,7 @@
         <div id="foodList"></div>
       </section>
     </main>
+    <div id="guestHint" role="status" hidden></div>
     <dialog id="guestDialog" aria-labelledby="guestDialogTitle">
       <div class="dialog-heading">
         <h2 id="guestDialogTitle"></h2>
@@ -63,6 +64,6 @@
       <div id="dialogBody"></div>
       <div id="dialogActions"></div>
     </dialog>
-    <script src="/guest.js?v=3.71" defer></script>
+    <script src="/guest.js?v=3.72" defer></script>
   </body>
 </html>
