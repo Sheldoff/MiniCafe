@@ -281,8 +281,15 @@ dialog::backdrop {
 
 #foodList {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  --tile-photo-height: 65px;
+  --tile-photo-padding: 4px;
+  --tile-label-height: 30px;
+  --tile-copy-padding: 7px;
+  --tile-copy-gap: 4px;
+  --tile-copy-size: 12px;
+  --tile-placeholder-size: 27px;
 }
 #foodList .menu-row {
   display: flex;
@@ -296,12 +303,13 @@ dialog::backdrop {
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 .guest-product-photo,
 .guest-product-placeholder {
   width: 100%;
-  height: 88px;
+  height: var(--tile-photo-height);
+  padding: var(--tile-photo-padding);
   object-fit: contain;
   background: var(--visual);
   border-bottom: 1px solid var(--line);
@@ -310,14 +318,27 @@ dialog::backdrop {
   display: grid;
   place-items: center;
   background: linear-gradient(145deg, var(--visual), var(--raised));
-  font-size: 36px;
+  font-size: var(--tile-placeholder-size);
 }
 #foodList .qty-controls {
   justify-content: space-between;
 }
-@media (min-width: 700px) {
+@media (min-width: 751px) {
   #foodList {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    --tile-photo-height: 112px;
+    --tile-photo-padding: 5px;
+    --tile-label-height: 38px;
+    --tile-copy-padding: 12px;
+    --tile-copy-gap: 8px;
+    --tile-copy-size: 15px;
+    --tile-placeholder-size: 32px;
+  }
+}
+@media (min-width: 1000px) {
+  #foodList {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
   }
 }
 
@@ -362,13 +383,22 @@ dialog::backdrop {
 }
 #foodList .item-name {
   overflow-wrap: anywhere;
-  flex: none;
-  margin-top: auto;
-  padding: 8px 34px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--tile-copy-gap);
+  padding: var(--tile-copy-padding);
+  font-size: var(--tile-copy-size);
+  line-height: 1.25;
+}
+#foodList .item-name b {
+  min-height: var(--tile-label-height);
+  display: flex;
+  align-items: flex-end;
 }
 #foodList .item-name small {
-  display: block;
-  margin-top: 2px;
+  padding-inline-end: 23px;
+  font-size: inherit;
   font-weight: 650;
 }
 @media (hover: hover) {
