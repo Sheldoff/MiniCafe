@@ -57,6 +57,13 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
         0,
       );
       assert.equal(await p.locator("a.brand").count(), 0);
+      await p.setViewportSize({ width: 1280, height: 260 });
+      await p.mouse.move(20, 130);
+      await p.mouse.wheel(0, 200);
+      await p.waitForFunction(() => window.scrollY > 0);
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.evaluate(() => window.scrollTo(0, 0));
+
       await p.locator("#foodList .menu-row:not(:disabled)").first().click();
       await p.locator("#foodList .menu-row:not(:disabled)").first().click();
       assert.equal(
@@ -65,7 +72,12 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
       );
       await p.locator("#guestCart").click();
       await p.locator('#dialogBody [data-step="-1"]').first().click();
-      await p.locator("#dialogClose").click();
+      assert.match(
+        await p.locator(".guest-cart-row small").first().innerText(),
+        /^\d+ грн$/,
+      );
+      await p.mouse.click(2, 2);
+      await p.locator("#guestDialog").waitFor({ state: "hidden" });
       await p.locator('[data-menu-route="instant"]').click();
       const food = p.locator("#foodList .menu-row:not(:disabled)").first();
       if (await food.count()) await food.click();
@@ -80,13 +92,22 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
       await p.locator(".code").waitFor();
       const code = (await p.locator(".code").innerText()).trim();
       assert.match(code, /^\d{3}$/);
-      await p.locator("[data-close]").click();
-      await p.locator("#guestCart").click();
-      assert.equal(
-        await p.locator("#guestCodeSubmit").innerText(),
-        "Показати код",
+      assert.equal(await p.locator("#guestDialog button:visible").count(), 1);
+      assert.match(
+        await p.locator(".guest-code-meta span").last().innerText(),
+        /^Код діє до /,
       );
-      await p.locator("#guestCodeSubmit").click();
+      await p.keyboard.press("Escape");
+      const lockedCount = await p.locator("#guestCount").innerText();
+      await p.locator("#foodList .menu-row:not(:disabled)").first().click();
+      await p.locator("#guestHint").waitFor();
+      assert.equal(await p.locator("#guestCount").innerText(), lockedCount);
+      await p.reload();
+      await p.locator("#guestCart").click();
+      await p.locator(".code").waitFor();
+      assert.equal((await p.locator(".code").innerText()).trim(), code);
+      await p.locator("[data-new-order]").click();
+      await p.locator("[data-keep-order]").click();
       assert.equal((await p.locator(".code").innerText()).trim(), code);
       const a = await b.newPage({
         viewport: { width: 390, height: 844 },
@@ -245,6 +266,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
       }
       await p.screenshot({ path: ".wrangler/guest-code-" + name + ".png" });
       await p.locator("[data-new-order]").click();
+      await p.locator("[data-confirm-order]").click();
       await p.locator("#guestCart").click();
       assert.equal(await p.locator("#guestCodeSubmit").isDisabled(), true);
       assert.equal(await p.locator("#guestCount").innerText(), "0");

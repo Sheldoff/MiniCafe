@@ -15,10 +15,40 @@ const money = (n) =>
   new Intl.NumberFormat("uk-UA", { style: "currency", currency: "UAH" }).format(
     n / 100,
   );
+const wholeMoney = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 0 });
+const cartMoney = (n) => wholeMoney.format(n / 100) + " грн";
+const lockedMessage =
+  "Замовлення вже оформлено. Щоб змінити позиції, почніть нове замовлення.";
+let hintTimer;
+function showLockedHint() {
+  const hint = $("#guestHint");
+  hint.hidden = false;
+  hint.textContent = lockedMessage;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => {
+    hint.hidden = true;
+    hint.textContent = "";
+  }, 4000);
+}
 let products = [],
   selection = {},
   submitting = false;
 let lastCode = null;
+try {
+  const saved = JSON.parse(sessionStorage.getItem("minicafe-guest-order"));
+  if (saved?.result?.code && Number.isFinite(saved.until) && saved.selection) {
+    lastCode = saved;
+    selection = saved.selection;
+  }
+} catch {}
+function saveCode(value) {
+  lastCode = value;
+  try {
+    if (value)
+      sessionStorage.setItem("minicafe-guest-order", JSON.stringify(value));
+    else sessionStorage.removeItem("minicafe-guest-order");
+  } catch {}
+}
 let guestPaymentEnabled = false;
 let paymentTimer = null,
   paymentRequest = null,
@@ -185,38 +215,44 @@ const totals = (source) =>
   );
 function row(p) {
   const count = quantity(selection, p.id);
-  return `<button type="button" class="menu-row" data-id="${p.id}" ${!p.available || count >= p.limit ? "disabled" : ""} aria-label="Додати ${escapeHtml(p.name)}. У кошику: ${count}">${p.image_url ? `<img class="guest-product-photo" src="${escapeHtml(p.image_url)}" alt="" loading="lazy" onerror="this.hidden=true">` : `<span class="guest-product-placeholder" aria-hidden="true">${p.route === "bar" ? "☕" : "🥐"}</span>`}<span class="item-name"><b>${escapeHtml(p.name)}</b><small>${money(p.price)}${p.available ? "" : " · Закінчилось"}</small></span>${count ? `<b class="quantity tile-quantity">${count}</b>` : ""}</button>`;
+  return `<button type="button" class="menu-row" data-id="${p.id}" ${!lastCode && (!p.available || count >= p.limit) ? "disabled" : ""} aria-label="Додати ${escapeHtml(p.name)}. У кошику: ${count}">${p.image_url ? `<img class="guest-product-photo" src="${escapeHtml(p.image_url)}" alt="" loading="lazy" onerror="this.hidden=true">` : `<span class="guest-product-placeholder" aria-hidden="true">${p.route === "bar" ? "☕" : "🥐"}</span>`}<span class="item-name"><b>${escapeHtml(p.name)}</b><small>${money(p.price)}${p.available ? "" : " · Закінчилось"}</small></span>${count ? `<b class="quantity tile-quantity">${count}</b>` : ""}</button>`;
 }
 function changeQty(id, step) {
+  if (lastCode) {
+    showLockedHint();
+    return false;
+  }
+  if (submitting) return false;
   const p = products.find((item) => item.id === id);
-  if (!p || (step > 0 && !p.available)) return;
+  if (!p || (step > 0 && !p.available)) return false;
   const current = quantity(selection, id);
   selection[id] = Math.max(
     0,
     step < 0 ? current - 1 : Math.min(p.limit, current + 1),
   );
+  return true;
 }
 function drawSummary() {
   const t = totals(selection);
   $("#guestCount").textContent = t.qty;
-  $("#guestTotal").textContent = money(t.sum);
+  $("#guestTotal").textContent = cartMoney(lastCode?.result.total ?? t.sum);
 }
 function showCart() {
+  if (lastCode) return showCode();
   const selected = products.filter((p) => quantity(selection, p.id));
   const total = totals(selection);
   const resume = guestPaymentEnabled && activePayment();
-  const liveCode =
-    lastCode?.payload === selectionPayload() && lastCode.until > Date.now();
   showDialog(
     "Кошик",
     selected
       .map((p) => {
         const count = quantity(selection, p.id);
-        return `<div class="guest-cart-row" data-id="${p.id}"><span><b>${escapeHtml(p.name)}</b><small>${money(count * p.price)}</small></span><div class="qty-controls"><button type="button" data-step="-1" aria-label="Зменшити ${escapeHtml(p.name)}">−</button><b>${count}</b><button type="button" data-step="1" aria-label="Додати ${escapeHtml(p.name)}" ${!p.available || count >= p.limit ? "disabled" : ""}>+</button></div></div>`;
+        return `<div class="guest-cart-row" data-id="${p.id}"><span><b>${escapeHtml(p.name)}</b><small>${cartMoney(count * p.price)}</small></span><div class="qty-controls"><button type="button" data-step="-1" aria-label="Зменшити ${escapeHtml(p.name)}">−</button><b>${count}</b><button type="button" data-step="1" aria-label="Додати ${escapeHtml(p.name)}" ${!p.available || count >= p.limit ? "disabled" : ""}>+</button></div></div>`;
       })
       .join("") ||
       '<p class="guest-empty">Кошик порожній. Натисніть на позицію в меню, щоб додати її.</p>',
-    `<div class="checkout-total"><span>Разом</span><strong>${money(total.sum)}</strong></div><button id="guestCodeSubmit" class="primary" ${!total.qty || submitting || resume ? "disabled" : ""}>${liveCode ? "Показати код" : "Закінчити замовлення"}</button>${guestPaymentEnabled && (resume || !liveCode) ? `<button id="guestSubmit" ${(!total.qty && !resume) || submitting ? "disabled" : ""}>${resume ? "Показати оплату" : "Оплатити онлайн"}</button>` : ""}`,
+    `<div class="checkout-total"><span>Разом</span><strong>${cartMoney(total.sum)}</strong></div><button id="guestCodeSubmit" class="primary" ${!total.qty || submitting || resume ? "disabled" : ""}>Закінчити замовлення</button>${guestPaymentEnabled ? `<button id="guestSubmit" ${(!total.qty && !resume) || submitting ? "disabled" : ""}>${resume ? "Показати оплату" : "Оплатити онлайн"}</button>` : ""}`,
+    "cart",
   );
 }
 $("#guestCart").onclick = showCart;
@@ -239,11 +275,15 @@ function drawMenu() {
       .join("") || '<p class="guest-empty">У цій вкладці ще немає позицій.</p>';
   drawSummary();
 }
-function showDialog(title, body, actions) {
+function showDialog(title, body, actions, view = "") {
+  $("#guestDialog").dataset.view = view;
+  $("#dialogClose").hidden = view === "code" || view === "confirm";
   $("#guestDialogTitle").textContent = title;
   $("#dialogBody").innerHTML = body;
   $("#dialogActions").innerHTML = actions;
   if (!$("#guestDialog").open) $("#guestDialog").showModal();
+  if (view === "code" || view === "confirm")
+    $("#dialogActions button")?.focus();
 }
 $("#guestMenuTabs").onclick = (event) => {
   const tab = event.target.closest("[data-menu-route]");
@@ -286,7 +326,7 @@ $("#foodList").onclick = (e) => {
   const tile = e.target.closest("[data-id]");
   if (!tile || performance.now() < ignoreMenuClickUntil) return;
   const id = Number(tile.dataset.id);
-  changeQty(id, 1);
+  if (!changeQty(id, 1)) return;
   tile.outerHTML = row(products.find((p) => p.id === id));
   $("#foodList")
     .querySelector(`[data-id="${id}"]`)
@@ -297,13 +337,23 @@ $("#dialogBody").onclick = (e) => {
   const line = e.target.closest("[data-id]"),
     button = e.target.closest("[data-step]");
   if (!line || !button) return;
-  changeQty(Number(line.dataset.id), Number(button.dataset.step));
+  if (!changeQty(Number(line.dataset.id), Number(button.dataset.step))) return;
   drawMenu();
   showCart();
 };
 $("#dialogActions").onclick = (e) => {
-  if (e.target.closest("[data-new-order]")) {
-    lastCode = null;
+  if (e.target.closest("[data-new-order]") && lastCode) {
+    showDialog(
+      "Почати нове замовлення?",
+      "<p>Кошик буде очищено, а поточний код більше не відображатиметься тут.</p>",
+      '<button class="primary" data-confirm-order>Підтвердити</button><button data-keep-order>Скасувати</button>',
+      "confirm",
+    );
+    return;
+  }
+  if (e.target.closest("[data-keep-order]")) return showCode();
+  if (e.target.closest("[data-new-order], [data-confirm-order]")) {
+    saveCode(null);
     paymentRequest = null;
     savePending(null);
     clearTimeout(paymentTimer);
@@ -318,8 +368,34 @@ $("#dialogActions").onclick = (e) => {
   if (e.target.closest("[data-close]")) $("#guestDialog").close();
 };
 $("#dialogClose").onclick = () => $("#guestDialog").close();
+$("#guestDialog").addEventListener("click", (event) => {
+  const dialog = event.currentTarget;
+  if (event.target !== dialog) return;
+  const rect = dialog.getBoundingClientRect();
+  if (
+    event.clientX < rect.left ||
+    event.clientX >= rect.right ||
+    event.clientY < rect.top ||
+    event.clientY >= rect.bottom
+  )
+    dialog.close();
+});
 $("#guestDialog").addEventListener("close", () => clearTimeout(paymentTimer));
+function showCode() {
+  const { result, until } = lastCode;
+  const expiry = new Date(until).toLocaleTimeString("uk-UA", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  showDialog(
+    "Код замовлення",
+    `<p>Назвіть код на касі. Касир перевірить замовлення та прийме оплату.</p><strong class="code">${escapeHtml(result.code)}</strong><p class="guest-code-meta"><span>Разом: ${cartMoney(result.total)}</span><span>Код діє до ${expiry}</span></p>`,
+    '<button class="primary" data-new-order>Нове замовлення</button>',
+    "code",
+  );
+}
 async function submitGuestOrder(mode) {
+  if (lastCode) return showCode();
   const pending = activePayment();
   if (mode === "pay" && !guestPaymentEnabled) return;
   if (guestPaymentEnabled && pending) {
@@ -349,41 +425,29 @@ async function submitGuestOrder(mode) {
           .map((v) => v.toString(16).padStart(2, "0"))
           .join(""),
       };
-    let j;
-    if (
-      mode === "code" &&
-      lastCode?.payload === payload &&
-      lastCode.until > Date.now()
-    )
-      j = lastCode.result;
-    else {
-      const r = await fetch("/api/public/code", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...JSON.parse(payload),
-          ...(mode === "pay" ? { payment_request: paymentRequest.token } : {}),
-          mode: mode,
-        }),
-      });
-      j = await r.json();
-      if (!r.ok) throw Error(j.error);
-      if (j.payment) {
-        savePending(j);
+    const r = await fetch("/api/public/code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...JSON.parse(payload),
+        ...(mode === "pay" ? { payment_request: paymentRequest.token } : {}),
+        mode,
+      }),
+    });
+    const j = await r.json();
+    if (!r.ok) throw Error(j.error);
+    if (j.payment) {
+      savePending(j);
+      if (
+        $("#guestDialogTitle").textContent === "Кошик" &&
+        $("#guestDialog").open
+      )
         showPayment(j);
-        return;
-      }
-      lastCode = {
-        payload,
-        result: j,
-        until: Date.now() + j.expires_in * 1000,
-      };
+      return;
     }
-    showDialog(
-      "Код замовлення",
-      `<p>Назвіть код на касі. Касир перевірить замовлення та прийме оплату.</p><strong class="code">${escapeHtml(j.code)}</strong><p>Разом: ${money(j.total)} · Код до ${new Date(lastCode.until).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}.</p>`,
-      '<button class="primary" data-close>Зрозуміло</button><button data-new-order>Нове замовлення</button>',
-    );
+    saveCode({ result: j, until: Date.now() + j.expires_in * 1000, selection });
+    drawMenu();
+    showCode();
   } catch (e) {
     showDialog(
       "Не вдалося оформити",
