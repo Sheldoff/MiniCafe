@@ -420,9 +420,10 @@ html.cafe-app
 .live-line {
   display: block;
   width: 100%;
-  min-width: 340px;
+  max-height: 330px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
+  cursor: crosshair;
 }
 .live-line text {
   fill: currentColor;
@@ -431,4 +432,30 @@ html.cafe-app
 .stats-heading,
 .stats-history-heading {
   touch-action: pan-y;
+}
+
+.live-line [data-minute] {
+  fill: var(--accent);
+}
+.live-line [data-minute]:focus-visible,
+.live-chart-selected {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.live-chart-selected {
+  pointer-events: none;
+}
+.live-chart-value {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .live-card.live-time-card {
+    padding-inline: 0;
+  }
+  .live-time-card > :is(h3, p) {
+    padding-inline: 12px;
+  }
 }

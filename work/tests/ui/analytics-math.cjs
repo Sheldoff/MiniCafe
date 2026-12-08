@@ -5,6 +5,8 @@ const assert = require("node:assert/strict"),
 const bars = [],
   charts = [];
 const context = {
+  chartMinute: 60000,
+  document: { addEventListener() {} },
   analyticsGroup: "cash",
   analyticsMetric: "qty",
   analyticsSource: "all",
@@ -15,12 +17,12 @@ const context = {
     { id: "cash", kind: "cash", name: "Cash" },
     { id: "extra", kind: "cash", name: "Extra" },
   ],
-  liveBars: (name, rows) => {
+  liveBreakdown: (key, name, rows) => {
     bars.push({ name, rows });
     return "";
   },
-  liveChart: (name, rows, key) => {
-    charts.push({ name, rows, key });
+  liveChart: (rows) => {
+    charts.push({ rows });
     return "";
   },
 };
@@ -69,9 +71,9 @@ const r = {
 context.interactiveAnalytics(r);
 assert.equal(bars[0].rows[0].value, 1);
 assert.equal(bars[0].rows[1].value, 2);
-assert.equal(charts[0].rows.length, 4);
+assert.equal(charts[0].rows.length, 3);
 assert.equal(charts[0].rows[1].qty, 0);
-assert.equal(charts[0].rows[1].amount, 0);
+assert.equal(charts[0].rows[2].items.get("Coffee"), 2);
 context.analyticsSource = "extra";
 context.analyticsMetric = "price";
 bars.length = 0;
@@ -79,9 +81,9 @@ charts.length = 0;
 context.interactiveAnalytics(r);
 assert.equal(bars[0].rows.length, 1);
 assert.equal(bars[0].rows[0].value, 200);
-assert.equal(bars[2].rows[0].value, 0);
-assert.equal(bars[2].rows[1].value, 400);
-for (const row of charts[0].rows) assert(Number.isFinite(row.price));
+assert.equal(bars[3].rows[0].value, 0);
+assert.equal(bars[3].rows[1].value, 400);
+
 context.analyticsGroup = "delivery";
 context.analyticsMetric = "orders";
 bars.length = 0;

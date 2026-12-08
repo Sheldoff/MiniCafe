@@ -159,10 +159,10 @@ header h1,
   background: var(--raised);
   color: var(--text);
 }
-:root[data-palette="coffee"] header :is(h1, small, #connection) {
+:root[data-palette="coffee"] header :is(h1, small, #connection, #desktopBack) {
   color: inherit;
 }
-:root[data-location-theme] header :is(h1, small, #connection) {
+:root[data-location-theme] header :is(h1, small, #connection, #desktopBack) {
   color: var(--location-text) !important;
 }
 :root[data-theme="dark"] .calc-suggestions small {

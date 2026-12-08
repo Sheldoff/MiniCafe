@@ -1,19 +1,91 @@
 let liveStatsTimer = null,
   liveStatsLast = null;
+const chartMinute = 60000;
+const chartClock = new Intl.DateTimeFormat("uk-UA", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 function liveChart(rows) {
-  const max = Math.max(1, ...rows.map((r) => r.qty));
-  const timestamps = rows.map((r) => Date.parse(r.time));
-  const span = Math.max(300000, timestamps.at(-1) - timestamps[0]);
-  const points = rows.map((r, i) => ({
-    x: 46 + (529 * (timestamps[i] - timestamps[0])) / span,
-    y: 154 - (128 * r.qty) / max,
-    label: new Date(r.time).toLocaleTimeString("uk-UA", {
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
-    qty: r.qty,
-  }));
-  return `<section class="live-card"><h3>Час і кількість замовлених позицій</h3>${points.length ? `<div class="live-line-scroll"><svg class="live-line" viewBox="0 0 600 195" role="img" aria-label="Кількість замовлених позицій за п’ять хвилин"><text x="46" y="16">Кількість позицій</text><path d="M46 26V154H575" fill="none" stroke="currentColor"/><text x="39" y="30" text-anchor="end">${max}</text><text x="39" y="158" text-anchor="end">0</text><polyline points="${points.map((p) => p.x + "," + p.y).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2"/>${points.map((p, i) => `<circle cx="${p.x}" cy="${p.y}" r="3" fill="var(--accent)"><title>${p.label} · ${p.qty} шт.</title></circle>${i === 0 || i === points.length - 1 ? `<text x="${p.x}" y="172" text-anchor="middle">${p.label}</text>` : ""}`).join("")}<text x="575" y="189" text-anchor="end">Час · 5 хв</text></svg></div>` : '<p class="live-empty">Ще немає замовлень для графіка</p>'}</section>`;
+  const heading = "<h3>Час і кількість замовлених позицій</h3>";
+  if (!rows.length)
+    return (
+      '<section class="live-card live-time-card">' +
+      heading +
+      '<p class="live-empty">Ще немає замовлень для графіка</p></section>'
+    );
+  const first = Date.parse(rows[0].time),
+    last = Date.parse(rows.at(-1).time);
+  const intervals = (last - first) / chartMinute;
+  const max = rows.reduce((highest, row) => Math.max(highest, row.qty), 1);
+  const xFor = (at) =>
+    intervals ? 36 + (294 * (at - first)) / (last - first) : 183;
+  const points = rows.map((row) => {
+    const at = Date.parse(row.time);
+    const items = [...(row.items || [])]
+      .map(([name, qty]) => qty + " × " + name)
+      .join(", ");
+    return {
+      at,
+      x: xFor(at),
+      y: 153 - (122 * row.qty) / max,
+      qty: row.qty,
+      items,
+    };
+  });
+  const tickCount = Math.min(3, intervals);
+  const ticks = Array.from({ length: tickCount + 1 }, (_, i) => {
+    const at =
+      first +
+      (tickCount ? Math.round((intervals * i) / tickCount) : 0) * chartMinute;
+    return `<text x="${xFor(at)}" y="171" text-anchor="middle">${chartClock.format(at)}</text>`;
+  }).join("");
+  const dots = points
+    .map(
+      ({ at, x, y, qty, items }) =>
+        `<circle cx="${x}" cy="${y}" r="${qty ? 3 : 2}" data-minute="${at}" data-qty="${qty}" data-items="${esc(items)}" ${qty || points.length === 1 ? 'tabindex="0" role="button"' : ""} aria-label="${chartClock.format(at)} · ${qty} шт."></circle>`,
+    )
+    .join("");
+  return `<section class="live-card live-time-card">${heading}<div class="live-line-scroll"><svg class="live-line" viewBox="0 0 352 192" role="group" aria-label="Кількість замовлених позицій за хвилину" data-first="${first}" data-last="${last}" onclick="showLiveChartPoint(this,event)" onkeydown="showLiveChartPoint(this,event)"><text x="36" y="18">Кількість позицій, шт.</text><path d="M36 29V153H332" fill="none" stroke="currentColor"/><text x="30" y="35" text-anchor="end">${max}</text><text x="30" y="157" text-anchor="end">0</text><polyline points="${points.map((p) => p.x + "," + p.y).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2"/>${dots}${ticks}<text x="332" y="189" text-anchor="end">Час · 1 хв</text><circle class="live-chart-selected" r="5" hidden></circle></svg></div><p class="live-chart-value" aria-live="polite">Натисніть на графік, щоб переглянути дані за хвилину.</p></section>`;
+}
+function showLiveChartPoint(svg, event) {
+  if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+  const circle = event.target.closest("[data-minute]");
+  const first = Number(svg.dataset.first),
+    last = Number(svg.dataset.last);
+  let at = circle ? Number(circle.dataset.minute) : first;
+  if (!circle && first !== last) {
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const local = point.matrixTransform(svg.getScreenCTM().inverse());
+    const offset = Math.min(1, Math.max(0, (local.x - 36) / 294));
+    at =
+      first + Math.round((offset * (last - first)) / chartMinute) * chartMinute;
+  }
+  event.preventDefault();
+  selectLiveMinute(svg, at);
+}
+function selectLiveMinute(svg, at) {
+  const first = Number(svg.dataset.first),
+    last = Number(svg.dataset.last);
+  if (at < first || at > last) return;
+  const dot = svg.querySelector('[data-minute="' + at + '"]');
+  const selected = svg.querySelector(".live-chart-selected");
+  selected.setAttribute(
+    "cx",
+    dot?.getAttribute("cx") || 36 + (294 * (at - first)) / (last - first),
+  );
+  selected.setAttribute("cy", dot?.getAttribute("cy") || 153);
+  selected.removeAttribute("hidden");
+  const card = svg.closest(".live-time-card");
+  card.dataset.activeMinute = at;
+  card.querySelector(".live-chart-value").textContent =
+    chartClock.format(at) +
+    " · " +
+    (dot?.dataset.qty || 0) +
+    " шт." +
+    (dot?.dataset.items ? " · " + dot.dataset.items : "");
 }
 function liveShare(value, total) {
   return (total > 0 ? Math.max(0, value) / total : 0).toLocaleString("uk-UA", {
@@ -49,9 +121,19 @@ function liveBars(rows, currency) {
 function livePie(rows, currency) {
   const total = rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
   if (!total) return liveBars(rows, currency);
+  // Paul Tol’s Bright qualitative palette, with a labeled legend.
+  const palette = [
+    "#4477aa",
+    "#ee6677",
+    "#228833",
+    "#ccbb44",
+    "#66ccee",
+    "#aa3377",
+    "#bbbbbb",
+  ];
   let start = 0;
   const legend = rows.map((row, index) => {
-    const color = `hsl(${(index * 137.508 + 20) % 360} 60% 46%)`;
+    const color = palette[index % palette.length];
     const end = start + (Math.max(0, row.value) / total) * 100;
     const segment = `${color} ${start}% ${end}%`;
     start = end;
