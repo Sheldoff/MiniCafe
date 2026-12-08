@@ -416,13 +416,49 @@
 .minute-list {
   margin-top: 10px;
 }
-.minute-list ol {
-  max-height: 260px;
-  padding-inline-start: 24px;
-  overflow: auto;
+.minute-list > button {
+  min-height: 44px;
 }
-.minute-list li > span {
-  display: block;
+.minute-list > button span {
+  display: inline-block;
+  transition: transform 220ms ease;
+}
+.minute-list > button[aria-expanded="true"] span {
+  transform: rotate(180deg);
+}
+.session-orders-reveal {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 220ms ease,
+    opacity 220ms ease;
+}
+.session-orders-reveal[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.session-orders-reveal > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.session-orders-reveal .report-table-wrap {
+  max-height: 320px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.session-orders-table {
+  min-width: 580px;
+}
+.session-orders-table th,
+.session-orders-table td {
+  text-align: start;
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-orders-reveal,
+  .minute-list > button span {
+    transition: none;
+  }
 }
 .live-pie {
   margin: 8px auto;

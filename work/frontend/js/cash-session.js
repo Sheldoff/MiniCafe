@@ -309,7 +309,38 @@ function minuteTimeline(live) {
     })
     .join(
       "",
-    )}</div></div><p class="muted">Від першого до останнього замовлення · крок 1 хв. Натисніть іконки, щоб переглянути позиції.</p><details class="minute-list"><summary>Замовлення сесії списком</summary><ol>${list.map((e) => `<li><b>${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</b> · ${esc(locationInfo(e.cash_location)?.name || "Архівна каса")} · №${e.id} <span>${e.items.map((i) => `${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " (скасовано)" : ""}`).join(", ")}</span></li>`).join("")}</ol>${list.length ? "" : '<p class="muted">Замовлень немає</p>'}</details></section>`;
+    )}</div></div><p class="muted">Від першого до останнього замовлення · крок 1 хв. Натисніть іконки, щоб переглянути позиції.</p>${sessionOrdersTable(list, time)}</section>`;
+}
+
+function sessionOrdersTable(orders, time) {
+  return `<div class="minute-list"><button type="button" aria-expanded="false" aria-controls="sessionOrdersTable" onclick="toggleSessionOrders(this)">Замовлення сесії <span aria-hidden="true">⌄</span></button><div class="session-orders-reveal" id="sessionOrdersTable" inert><div><div class="report-table-wrap" role="region" aria-label="Замовлення сесії" tabindex="0"><table class="report-table session-orders-table"><thead><tr><th>Час</th><th>№</th><th>Каса</th><th>Гість</th><th>Позиції</th><th>Сума</th></tr></thead><tbody>${orders
+    .map((e) => {
+      const total =
+        e.payment?.total ??
+        e.items.reduce(
+          (sum, item) =>
+            sum + (item.status === "cancelled" ? 0 : item.qty * item.price),
+          0,
+        );
+      const items = e.items
+        .map(
+          (item) =>
+            item.qty +
+            " × " +
+            esc(item.name) +
+            (item.status === "cancelled" ? " (скасовано)" : ""),
+        )
+        .join(", ");
+      return `<tr><td>${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</td><td>${e.id}</td><td>${esc(locationInfo(e.cash_location)?.name || "Архівна каса")}</td><td>${esc(e.guest || "Гість")}</td><td>${items}</td><td>${money(total)}</td></tr>`;
+    })
+    .join("")}</tbody></table></div></div></div></div>`;
+}
+function toggleSessionOrders(
+  button,
+  open = button.getAttribute("aria-expanded") === "false",
+) {
+  button.setAttribute("aria-expanded", String(open));
+  button.nextElementSibling.inert = !open;
 }
 
 let analyticsGroup = "cash",
@@ -336,23 +367,19 @@ function interactiveAnalytics(r) {
     minutes = new Map();
   for (const e of events) {
     const minute =
-        Math.floor(Date.parse(e.created.replace(" ", "T") + "Z") / 300000) *
-        300000,
+        Math.floor(
+          Date.parse(e.created.replace(" ", "T") + "Z") / chartMinute,
+        ) * chartMinute,
       m = minutes.get(minute) || {
         time: new Date(minute).toISOString(),
-        orders: 0,
         qty: 0,
-        amount: 0,
-        price: 0,
+        items: new Map(),
       };
-    m.orders++;
-    m.qty += e.items
-      .filter((i) => i.status !== "cancelled")
-      .reduce((n, i) => n + i.qty, 0);
-    m.amount += e.items
-      .filter((i) => i.status !== "cancelled")
-      .reduce((n, i) => n + (i.price || 0) * i.qty, 0);
-    m.price = m.qty ? m.amount / m.qty : 0;
+    for (const item of e.items) {
+      if (item.status === "cancelled") continue;
+      m.qty += item.qty;
+      m.items.set(item.name, (m.items.get(item.name) || 0) + item.qty);
+    }
     minutes.set(minute, m);
     const keys = new Map();
     for (const i of e.items) {
@@ -391,15 +418,14 @@ function interactiveAnalytics(r) {
     }
   }
   const timeRows = [];
+  const zero = (at) => ({ time: new Date(at).toISOString(), qty: 0 });
   for (const at of [...minutes.keys()].sort((a, b) => a - b)) {
     const previous = Date.parse(timeRows.at(-1)?.time);
-    if (at - previous > 300000) {
-      timeRows.push({
-        time: new Date(previous + 300000).toISOString(),
-        qty: 0,
-      });
-      if (at - previous > 600000)
-        timeRows.push({ time: new Date(at - 300000).toISOString(), qty: 0 });
+    if (at - previous > 1440 * chartMinute) {
+      timeRows.push(zero(previous + chartMinute), zero(at - chartMinute));
+    } else {
+      for (let t = previous + chartMinute; t < at; t += chartMinute)
+        timeRows.push(zero(t));
     }
     timeRows.push(minutes.get(at));
   }

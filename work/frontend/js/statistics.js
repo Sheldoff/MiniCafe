@@ -392,6 +392,13 @@ function replaceStatistics(html) {
   const timelineScroll = same
     ? box.querySelector(".order-timeline-scroll")?.scrollLeft || 0
     : 0;
+  const ordersExpanded =
+    same &&
+    box
+      .querySelector(".minute-list > button")
+      ?.getAttribute("aria-expanded") === "true";
+  const selectedMinute =
+    same && box.querySelector(".live-time-card")?.dataset.activeMinute;
   const expandedPanels = [".live-data", ".stats-maintenance"].filter(
     (selector) => same && box.querySelector(selector)?.open,
   );
@@ -410,6 +417,10 @@ function replaceStatistics(html) {
   box.querySelectorAll(".stats-content-ghost").forEach((e) => e.remove());
   let ghost = old && !same ? cleanGhost(old.cloneNode(true)) : null;
   box.innerHTML = '<div class="stats-pane">' + html + "</div>";
+  const orderButton = box.querySelector(".minute-list > button");
+  if (ordersExpanded && orderButton) toggleSessionOrders(orderButton, true);
+  if (selectedMinute && box.querySelector(".live-line"))
+    selectLiveMinute(box.querySelector(".live-line"), Number(selectedMinute));
   const timelineScroller = box.querySelector(".order-timeline-scroll");
   if (timelineScroller)
     timelineScroller.scrollLeft = same

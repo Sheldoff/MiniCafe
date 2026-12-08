@@ -297,7 +297,8 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         statsTabChange("online");
       });
       await page.locator(".live-dashboard").waitFor();
-      await page.locator(".live-line circle").first().waitFor();
+      await page.locator(".live-line [data-minute]").first().click();
+      assert.match(await page.locator(".live-chart-value").innerText(), /шт\./);
       const timelineSize = await page.evaluate(() => {
         const order = liveStatsLast.r.live.events[0];
         const make = (date) => ({ ...order, created: date });
@@ -326,8 +327,21 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           .count(),
         1,
       );
-      await page.locator(".minute-list summary").click();
-      await page.locator(".minute-list ol").waitFor({ state: "visible" });
+      const sessionOrdersButton = page.locator(".minute-list > button");
+      await sessionOrdersButton.click();
+      await page
+        .locator(".session-orders-table tbody tr")
+        .first()
+        .waitFor({ state: "visible" });
+      assert.equal(
+        await sessionOrdersButton.getAttribute("aria-expanded"),
+        "true",
+      );
+      await sessionOrdersButton.click();
+      assert.equal(
+        await sessionOrdersButton.getAttribute("aria-expanded"),
+        "false",
+      );
       const comparisonMode = page.getByRole("button", {
         name: /^Порівняння ·/,
       });
