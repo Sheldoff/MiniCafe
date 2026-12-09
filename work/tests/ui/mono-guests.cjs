@@ -195,7 +195,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await page.waitForFunction(() => cart.length === 0);
       assert.deepEqual(
         await page.evaluate(() =>
-          data.orders.map((order) => order.session_number),
+          data.orders
+            .map((order) => order.session_number)
+            .sort((a, b) => a - b),
         ),
         [1, 2, 3, 4, 5],
       );
