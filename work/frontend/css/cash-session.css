@@ -417,7 +417,6 @@ html.cafe-app
   max-height: 330px;
   color: var(--muted);
   font-size: 11px;
-  cursor: crosshair;
 }
 .live-line text {
   fill: currentColor;
@@ -428,43 +427,46 @@ html.cafe-app
   touch-action: pan-y;
 }
 
-.live-line [data-minute] {
-  fill: var(--accent);
+.live-chart-layout {
+  display: grid;
+  grid-template-columns: minmax(28px, max-content) minmax(0, 1fr);
+  margin: 14px 27px 25px 6px;
+  min-width: 0;
 }
-.live-line [data-minute]:focus-visible,
-.live-chart-selected {
-  fill: var(--surface);
-  stroke: var(--accent);
-  stroke-width: 2;
+.live-chart-counts,
+.live-chart-plot {
+  position: relative;
+  min-width: 0;
 }
-.live-chart-selected {
-  pointer-events: none;
+.live-chart-counts span,
+.live-chart-times span {
+  position: absolute;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.live-chart-value {
-  min-height: 1.5em;
-  margin: 8px 0 0;
-  overflow-wrap: anywhere;
+.live-chart-counts span {
+  right: 6px;
+  transform: translateY(-50%);
 }
-@media (max-width: 700px) {
-  .live-card.live-time-card {
-    padding-inline: 0;
-  }
-  .live-time-card > :is(h3, p) {
-    padding-inline: 12px;
-  }
+.live-chart-times span {
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
 }
-
-.live-line {
-  height: clamp(185px, 36vw, 330px);
-  font-size: 9px;
+.live-chart-units {
+  color: var(--muted);
+  font-size: 12px;
+  padding-inline: 12px;
 }
-.live-chart-grid {
-  stroke: var(--border);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+.live-chart-time-unit {
+  text-align: end;
 }
-.live-line [data-minute] {
-  fill: transparent;
+.live-card.live-time-card {
+  padding-inline: 0;
+}
+.live-time-card h3 {
+  padding-inline: 12px;
 }
 .minute-lane summary {
   gap: 0;
@@ -483,4 +485,12 @@ html.cafe-app
 .timeline-product {
   font-size: 21px;
   width: 21px;
+}
+.live-line {
+  height: clamp(170px, 32vw, 320px);
+}
+.live-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }

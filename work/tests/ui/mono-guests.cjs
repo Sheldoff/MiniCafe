@@ -75,7 +75,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       assert.equal(await page.locator("#guest").inputValue(), "");
       const product = fixture.products.find((p) => p.active),
         pid = product.id;
-      async function sale(guest, expected, numbered = false) {
+      async function sale(guest, expected = false) {
         await page.evaluate(
           ({ pid, guest }) => {
             add(pid);
@@ -83,11 +83,6 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { pid, guest },
         );
-        if (numbered) {
-          if (await page.locator("#cartTab").isVisible())
-            await page.locator("#cartTab").click();
-          await page.locator("#numberGuest").click();
-        }
         await page.evaluate(() => send("card"));
         await page.waitForFunction(() => cart.length === 0 && !busy);
         const backup = await (
@@ -96,8 +91,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         assert.equal(backup.orders.at(-1).guest, expected);
       }
       await sale("", "Гість");
-      assert.equal(await page.evaluate(() => data.next_guest_number), 1);
-      await sale("", "Гість №1", true);
+      await sale("", "Гість");
       await sale("Олена", "Олена");
       await page.evaluate(() => {
         change("history");
@@ -172,20 +166,17 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await suggestions.waitFor({ state: "hidden" });
       await page.locator("#guest").fill("");
 
-      assert.equal(
-        await page.locator("#numberGuest").getAttribute("title"),
-        "Наступний номер: Гість №2",
-      );
-      await sale("", "Гість №2", true);
+      assert.equal(await page.locator("#numberGuest").count(), 0);
+      await sale("", "Гість");
       await page.evaluate(() => {
         change("locations");
         locationsPage("cash");
       });
       await page.locator("#guestNameRequired").check();
-      await page.locator("#locationForm [type=submit]").click();
       await page.waitForFunction(() =>
         data.locations.some((l) => l.id === "cash" && l.guest_name_required),
       );
+      await page.goBack();
       await page.locator("#locationForm").waitFor({ state: "detached" });
       await page.evaluate((pid) => {
         change("cash");
@@ -202,7 +193,14 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       });
       await page.evaluate(() => send("card"));
       await page.waitForFunction(() => cart.length === 0);
-      assert.equal(await page.evaluate(() => data.next_guest_number), 3);
+      assert.deepEqual(
+        await page.evaluate(() =>
+          data.orders
+            .map((order) => order.session_number)
+            .sort((a, b) => a - b),
+        ),
+        [1, 2, 3, 4, 5],
+      );
       await page.evaluate(() => change("appearance"));
       await page.getByRole("button", { name: /Чорно-біла/ }).click();
       await page.reload();

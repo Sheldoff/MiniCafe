@@ -1520,3 +1520,11 @@ textarea {
   box-sizing: border-box;
   align-self: stretch;
 }
+
+#checkoutSessionNumber {
+  align-self: center;
+  padding-inline: 8px;
+  color: var(--muted);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

@@ -134,8 +134,8 @@ export async function codeForOrder(db, code, request) {
   return { digest, row };
 }
 function guestLocation(metadata, id) {
-  if (!id) return null;
-  const location = locationById(metadata.locations || [], id);
+  const location = locationById(metadata.locations || [], id || "cash");
+  if ((!id || id === "cash") && !location?.guest_menu) return null;
   if (location?.kind !== "cash" || !location.guest_menu)
     fail("Гостьове меню цієї каси недоступне");
   return location;
@@ -211,7 +211,8 @@ export async function guestOrders(request, env) {
     const metadata = JSON.parse(meta.data);
     const location = guestLocation(metadata, url.searchParams.get("cash"));
     const paymentEnabled =
-      !location && metadata.online_payment_enabled !== false;
+      (!location || location.id === "cash") &&
+      metadata.online_payment_enabled !== false;
     return json(
       {
         published: enabled,
@@ -330,7 +331,9 @@ export async function guestOrders(request, env) {
     now = timestamp();
   if (input.mode !== undefined && !["code", "pay"].includes(input.mode))
     fail("Некоректний спосіб оформлення");
-  const paymentEnabled = !location && metadata.online_payment_enabled !== false;
+  const paymentEnabled =
+    (!location || location.id === "cash") &&
+    metadata.online_payment_enabled !== false;
   if (input.mode === "pay" && (!paymentEnabled || !monoEnabled(env)))
     return json(
       { error: "Онлайн-оплату вимкнено. Створіть код для каси." },

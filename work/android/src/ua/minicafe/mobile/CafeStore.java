@@ -51,7 +51,9 @@ public final class CafeStore {
                     .put("active", 1));
       persist(data);
     }
-    if (upgrade(data)) persist(data);
+    boolean upgraded = upgrade(data);
+    backfillSessionNumbers(data);
+    if (upgraded) persist(data);
     if (hasInlineImages(data)) persist(data);
   }
 
@@ -259,6 +261,38 @@ public final class CafeStore {
       if (bak.exists()) bak.renameTo(file);
       throw new IOException("Не вдалося записати дані. Перевірте пам’ять телефона.");
     }
+  }
+
+  private static void backfillSessionNumbers(JSONObject source) throws Exception {
+    JSONArray sessions = source.getJSONArray("sessions"), orders = source.getJSONArray("orders");
+    Map<Integer, JSONObject> bySession = new HashMap<>();
+    for (int i = 0; i < sessions.length(); i++) {
+      JSONObject row = sessions.getJSONObject(i);
+      bySession.put(row.getInt("id"), row);
+    }
+    List<JSONObject> ordered = new ArrayList<>();
+    for (int i = 0; i < orders.length(); i++) {
+      JSONObject order = orders.getJSONObject(i);
+      ordered.add(order);
+      JSONObject row = bySession.get(order.optInt("number_session_id", order.optInt("session_id")));
+      if (row != null && order.optLong("session_number") > 0)
+        row.put("next_order_number", Math.max(row.optLong("next_order_number", 1), order.getLong("session_number") + 1));
+    }
+    ordered.sort(Comparator.comparingInt(order -> order.optInt("id")));
+    for (JSONObject order : ordered) {
+      int session = order.optInt("session_id");
+      if (session > 0 && order.optLong("session_number") <= 0 && bySession.containsKey(session))
+        numberSessionOrder(order, bySession.get(session), session);
+    }
+  }
+
+  private static long numberSessionOrder(JSONObject order, JSONObject session, int id) throws Exception {
+    if (order.optInt("number_session_id") == id && order.optLong("session_number") > 0)
+      return order.getLong("session_number");
+    long number = session.optLong("next_order_number", 1);
+    session.put("next_order_number", number + 1);
+    order.put("number_session_id", id).put("session_number", number);
+    return number;
   }
 
   private static void validate(JSONObject d) throws Exception {
@@ -1026,6 +1060,7 @@ public final class CafeStore {
     validate(incoming);
     verifyImages(incoming);
     upgrade(incoming);
+    backfillSessionNumbers(incoming);
     persist(incoming);
     data = incoming;
   }
@@ -1299,8 +1334,10 @@ public final class CafeStore {
   }
 
   public synchronized JSONObject publicMenu(String requestedCash) throws Exception {
-    JSONObject menuLocation = requestedCash.isEmpty() ? null : guestMenuLocation(requestedCash);
-    JSONObject menu = menuLocation == null ? null : menuLocation.getJSONObject("guest_menu");
+    JSONObject menuLocation = requestedCash.isEmpty()
+        ? location(data.optJSONArray("locations"), "cash")
+        : guestMenuLocation(requestedCash);
+    JSONObject menu = menuLocation == null ? null : menuLocation.optJSONObject("guest_menu");
     JSONObject prices = menu == null ? null : menu.getJSONObject("prices");
     String cash = requestedCash.isEmpty() ? "cash" : requestedCash;
     boolean enabled = data.optBoolean("public_menu_enabled", false);
@@ -1390,7 +1427,8 @@ public final class CafeStore {
         throw new IllegalArgumentException(
             "Позиція закінчилась або кількість змінилася. Оновіть меню.");
       JSONObject item = new JSONObject().put("id", entry.getKey()).put("qty", qty);
-      if (!cash.isEmpty()) item.put("price", p.getLong("price"));
+      if (!cash.isEmpty() || location(data.optJSONArray("locations"), "cash").optJSONObject("guest_menu") != null)
+        item.put("price", p.getLong("price"));
       items.put(item);
       total += p.getLong("price") * qty;
     }
@@ -1950,7 +1988,7 @@ public final class CafeStore {
       if (existing != null) {
         boolean pendingPayment = existing.optBoolean("payment_pending");
         if (!pendingPayment || !d.optBoolean("settle_payment"))
-          return new JSONObject().put("id", existing.getInt("id")).put("payment_pending", pendingPayment ? true : null);
+          return new JSONObject().put("id", existing.getInt("id")).put("payment_pending", pendingPayment ? true : null).put("session_number", existing.opt("session_number"));
         if (!existing.optString("cash_location", "cash").equals(d.optString("location_id", "cash")))
           throw new IllegalArgumentException("Інша каса");
         long total = 0;
@@ -1965,10 +2003,11 @@ public final class CafeStore {
           addVisitor(work.getJSONArray("visitors"), visitorName(existing, work.optJSONArray("locations")), total);
         int sessionId = work.optInt("active_session", 0);
         if (sessionId == 0) sessionId = createSession(work, "");
+        long sessionNumber = numberSessionOrder(existing, find(work.getJSONArray("sessions"), sessionId), sessionId);
         existing.put("session_id", sessionId).put("paid_at", now());
         existing.remove("payment_pending");
         existing.remove("stats_cleared");
-        result = new JSONObject().put("id", existing.getInt("id")).put("payment_pending", false);
+        result = new JSONObject().put("id", existing.getInt("id")).put("payment_pending", false).put("session_number", sessionNumber);
       } else {
         if (d.optBoolean("settle_payment"))
           throw new IllegalArgumentException("Замовлення до оплати не знайдено");
@@ -2050,10 +2089,9 @@ public final class CafeStore {
           if("cash".equals(cashId))work.put("next_guest_number", number + 1);
         }
         if (guest.isEmpty()) guest = "Гість";
-        int sid = deferred ? 0 : work.optInt("active_session", 0);
-        if (!deferred && sid == 0) {
-          sid = createSession(work, "");
-        }
+        int numberSession = work.optInt("active_session", 0);
+        if (numberSession == 0 && !deferred) numberSession = createSession(work, "");
+        int sid = deferred ? 0 : numberSession;
         JSONObject payment = deferred ? null : orderPayment(d, total, d.optBoolean("gift"));
         if (payment != null && !d.optBoolean("gift"))
           addVisitor(work.getJSONArray("visitors"), namedVisitor, total);
@@ -2072,8 +2110,11 @@ public final class CafeStore {
                 .put("created", now())
                 .put("items", items)
                 .put("events", new JSONArray()));
-        routeOrder(orders.getJSONObject(orders.length() - 1), d, work.optJSONArray("locations"));
+        JSONObject saved = orders.getJSONObject(orders.length() - 1);
+        routeOrder(saved, d, work.optJSONArray("locations"));
         result = new JSONObject().put("id", oid);
+        if (numberSession > 0)
+          result.put("session_number", numberSessionOrder(saved, find(work.getJSONArray("sessions"), numberSession), numberSession));
         if (d.optBoolean("number_guest")) result.put("guest_number", guestNumber);
         if (deferred) result.put("payment_pending", true);
       }

@@ -1,5 +1,4 @@
-let numberGuest = false,
-  paidCheckout = null,
+let paidCheckout = null,
   dispatchedCheckout = null,
   slowPaymentLocation = null;
 
@@ -44,7 +43,7 @@ function cash() {
   payMode = "mixed";
   mixedAuto = true;
   document.querySelector("#main").innerHTML =
-    `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><div class="guest-name-entry" onfocusout="closeVisitorSuggestions(event)"><input class="guest-name-field" id="guest" autocomplete="off" onfocus="showVisitorSuggestions()" onclick="if(document.querySelector('#visitorSuggestions').hidden)showVisitorSuggestions()" oninput="showVisitorSuggestions()" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><div id="visitorSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden></div></div><button type="button" id="numberGuest" aria-label="Додати номер до замовлення" aria-pressed="false" onclick="toggleGuestNumber()">№</button></div><div id="pendingCheckoutList" hidden></div><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box"><div class="pay-fields"><div class="cash-tender-field" onfocusout="closeCashSuggestions(event)"><label>Готівкою, грн<input data-money id="received" autocomplete="off" inputmode="decimal" placeholder="0,00" onfocus="showCashSuggestions()" onclick="showCashSuggestions()" oninput="paymentEdited('cash')"></label><span id="cashSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden>${[20, 50, 100, 200, 500, 1000].map((amount) => `<button type="button" onclick="chooseCashSuggestion(${amount})">${amount}</button>`).join("")}</span></div><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span>Внесено разом</span><b id="paidSum">0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><div class="checkout-send-row"><button id="send" class="primary" onclick="send(undefined, false, this)">Закінчити замовлення</button><button id="dispatchCheckout" class="primary" type="button" aria-label="На видачу" onclick="send(undefined, true, this)">На видачу</button></div><section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div></section></section></div>`;
+    `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><div class="guest-name-entry" onfocusout="closeVisitorSuggestions(event)"><input class="guest-name-field" id="guest" autocomplete="off" onfocus="showVisitorSuggestions()" onclick="if(document.querySelector('#visitorSuggestions').hidden)showVisitorSuggestions()" oninput="showVisitorSuggestions()" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><div id="visitorSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden></div></div><output id="checkoutSessionNumber" hidden></output></div><div id="pendingCheckoutList" hidden></div><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box"><div class="pay-fields"><div class="cash-tender-field" onfocusout="closeCashSuggestions(event)"><label>Готівкою, грн<input data-money id="received" autocomplete="off" inputmode="decimal" placeholder="0,00" onfocus="showCashSuggestions()" onclick="showCashSuggestions()" oninput="paymentEdited('cash')"></label><span id="cashSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden>${[20, 50, 100, 200, 500, 1000].map((amount) => `<button type="button" onclick="chooseCashSuggestion(${amount})">${amount}</button>`).join("")}</span></div><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span>Внесено разом</span><b id="paidSum">0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><div class="checkout-send-row"><button id="send" class="primary" onclick="send(undefined, false, this)">Закінчити замовлення</button><button id="dispatchCheckout" class="primary" type="button" aria-label="На видачу" onclick="send(undefined, true, this)">На видачу</button></div><section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div></section></section></div>`;
   updateGuestHint();
   categoryFilter = "";
   menuPage = 0;
@@ -242,30 +241,15 @@ function updateGuestHint() {
   if (!field) return;
   const location = activeLocation || "cash";
   const cashier = locationInfo(location);
-  const number =
-    data.next_guest_numbers?.[location] ??
-    (location === "cash" ? data.next_guest_number || 1 : 1);
   field.required = cashier?.guest_name_required === true;
   field.placeholder = field.required
     ? "Ім’я гостя — обов’язково"
     : "Ім’я гостя";
   field.setAttribute("aria-label", field.placeholder);
-  const button = document.querySelector("#numberGuest");
-  button.setAttribute("aria-pressed", String(numberGuest));
-  button.textContent = numberGuest
-    ? "№" +
-      (paidCheckout || dispatchedCheckout
-        ? (paidCheckout?.number ?? dispatchedCheckout?.number ?? "")
-        : number)
-    : "№";
-  button.title =
-    "Наступний номер: " + (cashier?.guest_prefix ?? "Гість №") + number;
-}
-
-function toggleGuestNumber() {
-  if (busy || paidCheckout) return;
-  numberGuest = !numberGuest;
-  updateGuestHint();
+  const badge = document.querySelector("#checkoutSessionNumber");
+  const number = paidCheckout?.number ?? dispatchedCheckout?.number;
+  badge.hidden = !number;
+  badge.textContent = number ? "#" + number : "";
 }
 
 function dispatchedOrder() {
@@ -308,8 +292,7 @@ function resumePendingCheckout(id) {
   );
   if (!order?.request) return;
   draft = order.request;
-  dispatchedCheckout = { id };
-  numberGuest = false;
+  dispatchedCheckout = { id, number: order.session_number };
   cart = order.items.map((item) => ({
     ...item,
     id: item.product_id,
@@ -367,7 +350,6 @@ function resetCashOrder() {
   cashLocationDrafts.delete(renderedCashLocation);
   cart = [];
   giftOrder = false;
-  numberGuest = false;
   paidCheckout = null;
   dispatchedCheckout = null;
   chosenProducts.clear();
@@ -480,7 +462,7 @@ async function send(method, dispatchOnly = false, trigger) {
       ...(dispatching ? { defer_payment: true } : {}),
       ...(settling ? { settle_payment: true } : {}),
       guest,
-      number_guest: numberGuest,
+      number_guest: false,
       comment,
       cash_given: payment.cash,
       card_amount: payment.card,
@@ -493,7 +475,7 @@ async function send(method, dispatchOnly = false, trigger) {
       })),
     });
     if (r.payment_pending) {
-      const dispatch = { id: r.id, number: r.guest_number };
+      const dispatch = { id: r.id, number: r.session_number };
       cashLocationDrafts.set(sentLocation, {
         ...savedDraft,
         dispatchedCheckout: dispatch,
@@ -512,7 +494,7 @@ async function send(method, dispatchOnly = false, trigger) {
       const receipt = {
         id: r.id,
         payment,
-        number: r.guest_number ?? savedDraft?.dispatchedCheckout?.number,
+        number: r.session_number ?? savedDraft?.dispatchedCheckout?.number,
       };
       cashLocationDrafts.set(sentLocation, {
         ...savedDraft,

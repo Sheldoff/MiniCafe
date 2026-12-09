@@ -197,7 +197,7 @@ async function historyCompact() {
 
 function renderHistoryCompact(orders, total, hasNext) {
   replaceStatistics(
-    `<div class="stats-history-heading"><h3>Історія замовлень</h3><span>${total} усього</span></div><div class="history-compact">${orders.length ? orders.map((o) => `<details class="history-record" data-history-order="${o.id}"><summary><span class="history-id">№${o.id}</span><span class="grow"><b>${esc(o.guest || "Гість")}${o.gift ? " · 🎁" : ""}</b><small>${new Date(o.created.replace(" ", "T") + "Z").toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small></span><b>${money(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</b></summary><div class="history-body">${o.payment ? `<p class="tiny">Готівка: ${money(o.payment.cash_amount)} · Картка: ${money(o.payment.card_amount)} · Решта: ${money(o.payment.change)}</p>` : '<p class="tiny">Тип оплати до оновлення не записувався</p>'}${o.comment ? `<div class="order-note">${esc(o.comment)}</div>` : ""}${o.items.map((i) => `<div class="history-item"><span class="grow">${i.qty} × ${esc(i.name)}<small>${i.route === "bar" ? "Напій" : "Їжа"} · ${labels[i.status]}${i.note ? " · " + esc(i.note) : ""}</small></span><b>${money(i.price * i.qty)}</b>${!["delivered", "cancelled"].includes(i.status) ? `<button class="remove" onclick="cancelItem(${i.id})">Скасувати</button>` : `<button class="tiny" onclick="setItemStatus(${i.id},'new')">Повернути</button>`}</div>`).join("")}</div></details>`).join("") : '<div class="panel">За цей період замовлень немає</div>'}</div><div class="row page-controls" role="navigation" aria-label="Сторінки історії"><button onclick="historyPage--;historyCompact()" ${historyPage === 0 ? "disabled" : ""}>← Назад</button><span>Сторінка ${historyPage + 1} · Усього ${total}</span><button onclick="historyPage++;historyCompact()" ${hasNext ? "" : "disabled"}>Далі →</button></div>`,
+    `<div class="stats-history-heading"><h3>Історія замовлень</h3><span>${total} усього</span></div><div class="history-compact">${orders.length ? orders.map((o) => `<details class="history-record" data-history-order="${o.id}"><summary><span class="history-id">#${o.session_number ?? o.id}</span><span class="grow"><b>${esc(o.guest || "Гість")}${o.gift ? " · 🎁" : ""}</b><small>${new Date(o.created.replace(" ", "T") + "Z").toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small></span><b>${money(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</b></summary><div class="history-body">${o.payment ? `<p class="tiny">Готівка: ${money(o.payment.cash_amount)} · Картка: ${money(o.payment.card_amount)} · Решта: ${money(o.payment.change)}</p>` : '<p class="tiny">Тип оплати до оновлення не записувався</p>'}${o.comment ? `<div class="order-note">${esc(o.comment)}</div>` : ""}${o.items.map((i) => `<div class="history-item"><span class="grow">${i.qty} × ${esc(i.name)}<small>${i.route === "bar" ? "Напій" : "Їжа"} · ${labels[i.status]}${i.note ? " · " + esc(i.note) : ""}</small></span><b>${money(i.price * i.qty)}</b>${!["delivered", "cancelled"].includes(i.status) ? `<button class="remove" onclick="cancelItem(${i.id})">Скасувати</button>` : `<button class="tiny" onclick="setItemStatus(${i.id},'new')">Повернути</button>`}</div>`).join("")}</div></details>`).join("") : '<div class="panel">За цей період замовлень немає</div>'}</div><div class="row page-controls" role="navigation" aria-label="Сторінки історії"><button onclick="historyPage--;historyCompact()" ${historyPage === 0 ? "disabled" : ""}>← Назад</button><span>Сторінка ${historyPage + 1} · Усього ${total}</span><button onclick="historyPage++;historyCompact()" ${hasNext ? "" : "disabled"}>Далі →</button></div>`,
   );
 }
 
@@ -392,13 +392,6 @@ function replaceStatistics(html) {
   const timelineScroll = same
     ? box.querySelector(".order-timeline-scroll")?.scrollLeft || 0
     : 0;
-  const ordersExpanded =
-    same &&
-    box
-      .querySelector(".minute-list > button")
-      ?.getAttribute("aria-expanded") === "true";
-  const selectedMinute =
-    same && box.querySelector(".live-time-card")?.dataset.activeMinute;
   const expandedPanels = [".live-data", ".stats-maintenance"].filter(
     (selector) => same && box.querySelector(selector)?.open,
   );
@@ -417,10 +410,6 @@ function replaceStatistics(html) {
   box.querySelectorAll(".stats-content-ghost").forEach((e) => e.remove());
   let ghost = old && !same ? cleanGhost(old.cloneNode(true)) : null;
   box.innerHTML = '<div class="stats-pane">' + html + "</div>";
-  const orderButton = box.querySelector(".minute-list > button");
-  if (ordersExpanded && orderButton) toggleSessionOrders(orderButton, true);
-  if (selectedMinute && box.querySelector(".live-line"))
-    selectLiveMinute(box.querySelector(".live-line"), Number(selectedMinute));
   const timelineScroller = box.querySelector(".order-timeline-scroll");
   if (timelineScroller)
     timelineScroller.scrollLeft = same

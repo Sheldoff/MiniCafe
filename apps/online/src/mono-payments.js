@@ -101,6 +101,7 @@ export async function fulfillPayment(env, row) {
         {
           request: "mono-" + row.id,
           guest: data.guest,
+          number_guest: false,
           items: data.items.map((p) => ({
             id: p.id,
             qty: p.qty,
