@@ -40,7 +40,15 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
         () => hasServerState && !document.querySelector("#main").hidden,
       );
       if (route === "history") await p.locator(".stats-pane").waitFor();
-      await p.waitForTimeout(250);
+      await p.waitForFunction(() => {
+        const main = document.querySelector("#main");
+        return (
+          transitions.some((entry) => entry.id === "main") &&
+          main
+            .getAnimations()
+            .every((animation) => animation.playState !== "running")
+        );
+      });
       let cold = await p.evaluate(() => transitions);
       assert.equal(
         cold.filter((t) => t.id === "main").length,

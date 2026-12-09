@@ -51,7 +51,7 @@ function cloudEnterGuestCode() {
       const r = await fetch("/api/guest-code", {
           method: "POST",
           headers: { ...auth, "Content-Type": "application/json" },
-          body: JSON.stringify({ code }),
+          body: JSON.stringify({ code, cash: currentLocation }),
         }),
         j = await r.json();
       if (!r.ok) throw Error(j.error);
@@ -85,7 +85,14 @@ function cloudEnterGuestCode() {
             item.qty > productCashStock(p))
         )
           throw Error("Наявність змінилася. Перевірте меню.");
-        return { ...p, qty: item.qty, note: "" };
+        return {
+          ...p,
+          qty: item.qty,
+          note: "",
+          ...(Number.isInteger(item.price) && item.price !== p.price
+            ? { price: item.price, customPrice: true }
+            : {}),
+        };
       });
       giftOrder = false;
       draft = window.crypto?.randomUUID
@@ -119,7 +126,9 @@ cloudEnterGuestCode = function () {
   const list = document.createElement("div");
   list.className = "pending-code-list";
   box.querySelector("form").appendChild(list);
-  fetch("/api/guest-codes", { headers: auth })
+  fetch("/api/guest-codes?cash=" + encodeURIComponent(activeLocation), {
+    headers: auth,
+  })
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then((j) => {
       if (!box.isConnected) return;

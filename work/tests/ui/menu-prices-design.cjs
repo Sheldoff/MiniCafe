@@ -104,7 +104,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
                 .locator(".menu-editor-grid button:visible")
                 .all())
                 assert(
-                  (await button.boundingBox()).height >= 44,
+                  (await button.evaluate((el) => el.offsetHeight)) >= 44,
                   "touch target",
                 );
               if (palette === "coffee" && [1440, 390].includes(width))

@@ -526,3 +526,37 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 600px) {
+  .session-orders-table {
+    display: block;
+    min-width: 0;
+  }
+  .session-orders-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .session-orders-table tbody,
+  .session-orders-table tr {
+    display: grid;
+  }
+  .session-orders-table tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-bottom: 1px solid var(--border);
+  }
+  .session-orders-table td {
+    display: grid;
+    overflow-wrap: anywhere;
+  }
+  .session-orders-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.8em;
+  }
+  .session-orders-table td:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+}

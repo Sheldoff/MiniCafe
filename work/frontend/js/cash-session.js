@@ -283,7 +283,7 @@ function minuteTimeline(live) {
       hour: "2-digit",
       minute: "2-digit",
     });
-  return `<section class="order-timeline"><h3>Замовлення · хвилинна лінійка</h3><div class="order-timeline-scroll" tabindex="0" aria-label="Хвилинна лінійка"><div class="minute-ruler" style="--minutes:${columns}"><div class="minute-ticks">${ticks.map((n) => `<time style="left:${(n / columns) * 100}%">${time((start + n) * 60000)}</time>`).join("")}</div>${cashes
+  return `<section class="order-timeline" aria-label="Хвилинна лінійка"><div class="order-timeline-scroll" tabindex="0" aria-label="Хвилинна лінійка"><div class="minute-ruler" style="--minutes:${columns}"><div class="minute-ticks">${ticks.map((n) => `<time style="left:${(n / columns) * 100}%">${time((start + n) * 60000)}</time>`).join("")}</div>${cashes
     .map((c, index) => {
       const bins = new Map();
       for (const e of list) {
@@ -331,7 +331,7 @@ function sessionOrdersTable(orders, time) {
             (item.status === "cancelled" ? " (скасовано)" : ""),
         )
         .join(", ");
-      return `<tr><td>${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</td><td>${e.id}</td><td>${esc(locationInfo(e.cash_location)?.name || "Архівна каса")}</td><td>${esc(e.guest || "Гість")}</td><td>${items}</td><td>${money(total)}</td></tr>`;
+      return `<tr><td data-label="Час">${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</td><td data-label="№">${e.id}</td><td data-label="Каса">${esc(locationInfo(e.cash_location)?.name || "Архівна каса")}</td><td data-label="Гість">${esc(e.guest || "Гість")}</td><td data-label="Позиції">${items}</td><td data-label="Сума">${money(total)}</td></tr>`;
     })
     .join("")}</tbody></table></div></div></div></div>`;
 }
@@ -373,12 +373,10 @@ function interactiveAnalytics(r) {
       m = minutes.get(minute) || {
         time: new Date(minute).toISOString(),
         qty: 0,
-        items: new Map(),
       };
     for (const item of e.items) {
       if (item.status === "cancelled") continue;
       m.qty += item.qty;
-      m.items.set(item.name, (m.items.get(item.name) || 0) + item.qty);
     }
     minutes.set(minute, m);
     const keys = new Map();
@@ -486,31 +484,37 @@ function interactiveAnalytics(r) {
           { name: "Готівка", value: totals.cash_count },
           { name: "Картка", value: totals.card_count },
         ];
-  return `<section class="live-card"><h3>Порівняння кас, видач і напоїв</h3><div class="row"><select aria-label="Групування" onchange="analyticsChanged('group',this.value)">${options(
-    [
-      ["cash", "Каси"],
-      ["delivery", "Видачі / бариста"],
-      ["drinks", "Напої"],
-      ["products", "Усі позиції"],
-    ],
-    analyticsGroup,
-  )}</select><select aria-label="Показник" onchange="analyticsChanged('metric',this.value)">${options(
-    [
-      ["orders", "Замовлення"],
-      ["qty", "Порції"],
-      ["amount", "Сума"],
-      ["price", "Ціна порції"],
-    ],
-    analyticsMetric,
-  )}</select><select aria-label="Каса для порівняння" onchange="analyticsChanged('source',this.value)"><option value="all">Усі каси</option>${allLocations()
-    .filter((l) => l.kind === "cash")
-    .map(
-      (l) =>
-        `<option value="${l.id}" ${analyticsSource === l.id ? "selected" : ""}>${esc(l.name)}</option>`,
-    )
-    .join(
-      "",
-    )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за чеками вибраної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p></section>${liveBreakdown("comparison", "Порівняння", rows, ["amount", "price"].includes(analyticsMetric))}${liveChart(timeRows)}${liveBreakdown("drinks", "Напої", portions(drinkGroups), false)}${liveBreakdown("food", "Їжа", portions(foodGroups), false)}${liveBreakdown(
+  return `${liveBreakdown(
+    "comparison",
+    "Порівняння",
+    rows,
+    ["amount", "price"].includes(analyticsMetric),
+    `<div class="row"><select aria-label="Групування" onchange="analyticsChanged('group',this.value)">${options(
+      [
+        ["cash", "Каси"],
+        ["delivery", "Видачі / бариста"],
+        ["drinks", "Напої"],
+        ["products", "Усі позиції"],
+      ],
+      analyticsGroup,
+    )}</select><select aria-label="Показник" onchange="analyticsChanged('metric',this.value)">${options(
+      [
+        ["orders", "Замовлення"],
+        ["qty", "Порції"],
+        ["amount", "Сума"],
+        ["price", "Ціна порції"],
+      ],
+      analyticsMetric,
+    )}</select><select aria-label="Каса для порівняння" onchange="analyticsChanged('source',this.value)"><option value="all">Усі каси</option>${allLocations()
+      .filter((l) => l.kind === "cash")
+      .map(
+        (l) =>
+          `<option value="${l.id}" ${analyticsSource === l.id ? "selected" : ""}>${esc(l.name)}</option>`,
+      )
+      .join(
+        "",
+      )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за чеками вибраної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p>`,
+  )}${liveChart(timeRows)}${liveBreakdown("drinks", "Напої", portions(drinkGroups), false)}${liveBreakdown("food", "Їжа", portions(foodGroups), false)}${liveBreakdown(
     "payment",
     "Оплата",
     payments,

@@ -310,6 +310,25 @@ public final class CafeHttpServer extends NanoHTTPD {
           Response.Status.OK, "image/jpeg", new ByteArrayInputStream(image), image.length);
     }
 
+    if (s.getMethod() == Method.GET && path.equals("/api/public/menu-qr")) {
+      String cash = s.getParms().getOrDefault("cash", "");
+      String host = s.getHeaders().getOrDefault("host", "");
+      if (!cash.matches("cash|loc-[a-f0-9]{32}") || !host.matches("[a-zA-Z0-9.:\\[\\]-]{1,255}"))
+        throw new IllegalArgumentException("Некоректне посилання");
+      if (!guestRate(s.getRemoteIpAddress()))
+        return newFixedLengthResponse(Response.Status.TOO_MANY_REQUESTS, "text/plain", "Too many requests");
+      store.publicMenu(cash);
+      String scheme = "https".equals(s.getParms().get("scheme")) ? "https" : "http";
+      com.google.zxing.common.BitMatrix qr = new com.google.zxing.qrcode.QRCodeWriter()
+          .encode(scheme + "://" + host + "/guest?cash=" + cash, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0);
+      StringBuilder svg = new StringBuilder("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ")
+          .append(qr.getWidth()).append(" ").append(qr.getHeight())
+          .append("' shape-rendering='crispEdges'><rect width='100%' height='100%' fill='white'/><path d='");
+      for (int y = 0; y < qr.getHeight(); y++)
+        for (int x = 0; x < qr.getWidth(); x++)
+          if (qr.get(x, y)) svg.append("M").append(x).append(" ").append(y).append("h1v1h-1z");
+      return newFixedLengthResponse(Response.Status.OK, "image/svg+xml", svg.append("'/></svg>").toString());
+    }
     boolean pub = path.equals("/api/public/menu") || path.equals("/api/public/code");
     boolean settings = path.equals("/api/public-settings");
     if (!pub && !settings && !path.equals("/api/guest-code") && !path.equals("/api/guest-codes"))
@@ -320,10 +339,10 @@ public final class CafeHttpServer extends NanoHTTPD {
             : !Arrays.asList("admin", "cash", "service").contains(role)))
       return json(Response.Status.FORBIDDEN, new JSONObject().put("error", "Недостатньо прав"));
     if (s.getMethod() == Method.GET) {
-      if (path.equals("/api/public/menu")) return json(Response.Status.OK, store.publicMenu());
+      if (path.equals("/api/public/menu")) return json(Response.Status.OK, store.publicMenu(s.getParms().getOrDefault("cash", "")));
       if (settings) return json(Response.Status.OK, store.publicSettings(null));
       if (path.equals("/api/guest-codes"))
-        return json(Response.Status.OK, store.pendingGuestCodes());
+        return json(Response.Status.OK, store.pendingGuestCodes(s.getParms().getOrDefault("cash", "cash")));
     }
     if (s.getMethod() == Method.POST
         && !path.equals("/api/guest-codes")
@@ -347,7 +366,7 @@ public final class CafeHttpServer extends NanoHTTPD {
         return json(Response.Status.OK, store.publicSettings(input.getBoolean("enabled")));
       }
       if (pub) return json(Response.Status.OK, store.createGuestCode(input));
-      return json(Response.Status.OK, store.guestCode(input.getString("code")));
+      return json(Response.Status.OK, store.guestCode(input.getString("code"), input.optString("cash", "cash")));
     }
     return json(
         Response.Status.METHOD_NOT_ALLOWED,

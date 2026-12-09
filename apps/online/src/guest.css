@@ -529,3 +529,16 @@ header .brand {
 #guestDialog[data-view="cart"] #dialogActions {
   margin-top: 16px;
 }
+
+#guestMenuLabel {
+  font-size: 12px;
+  font-weight: 650;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.brand {
+  min-width: 0;
+}
+#guestCart {
+  flex-shrink: 0;
+}

@@ -634,6 +634,11 @@ async function handle(request, env, ctx) {
       path === "order" && input.public_code !== undefined && !existingOrder
         ? await codeForOrder(env.DB, input.public_code, input.request)
         : null;
+    if (guestCode) {
+      const code = JSON.parse(guestCode.row.data);
+      if (code.cash && code.cash !== (input.location_id || "cash"))
+        return json({ error: "Цей код належить іншій касі" }, 400);
+    }
     const { result, changed } =
       path === "restore"
         ? {

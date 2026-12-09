@@ -116,9 +116,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await page.locator("#visitorSearch").fill("нова");
       assert.equal(await page.locator(".visitor-list-row").count(), 1);
       await page.locator("#visitorSearch").fill("");
-      await visitor
-        .getByRole("button", { name: "Деталі відвідувача Олена", exact: true })
-        .click();
+      await visitor.getByRole("button", { name: "Олена", exact: true }).click();
       assert.equal(
         await page.locator("#orderDialog strong").textContent(),
         await page.evaluate(

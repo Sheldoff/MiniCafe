@@ -73,7 +73,7 @@ assert.equal(bars[0].rows[0].value, 1);
 assert.equal(bars[0].rows[1].value, 2);
 assert.equal(charts[0].rows.length, 3);
 assert.equal(charts[0].rows[1].qty, 0);
-assert.equal(charts[0].rows[2].items.get("Coffee"), 2);
+assert.equal(charts[0].rows[2].qty, 2);
 context.analyticsSource = "extra";
 context.analyticsMetric = "price";
 bars.length = 0;
