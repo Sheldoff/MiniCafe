@@ -69,6 +69,26 @@ export function validateLocation(input, rows = []) {
     )
       throw Error("Перевірте префікс гостя");
     out.guest_prefix = input.guest_prefix ?? "Гість №";
+    if (input.guest_menu != null) {
+      const { title, prices } = input.guest_menu;
+      if (
+        typeof title !== "string" ||
+        title.length > 40 ||
+        !prices ||
+        typeof prices !== "object" ||
+        Array.isArray(prices) ||
+        Object.keys(prices).length > 1000 ||
+        Object.entries(prices).some(
+          ([id, price]) =>
+            !/^[1-9][0-9]{0,9}$/.test(id) ||
+            !Number.isInteger(price) ||
+            price < 0 ||
+            price > 100000000,
+        )
+      )
+        throw Error("Перевірте назву й ціни гостьового меню");
+      out.guest_menu = { title: title.trim(), prices };
+    }
     if (input.targets !== undefined) {
       if (
         !Array.isArray(input.targets) ||

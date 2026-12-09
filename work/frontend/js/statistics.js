@@ -471,7 +471,7 @@ function replaceStatistics(html) {
         { opacity: 1, transform: "translateX(0)" },
         { opacity: 0, transform: `translateX(${-direction * 28}px)` },
       ],
-      200,
+      240,
     );
     a?.finished.then(
       () => ghost.remove(),
@@ -502,7 +502,7 @@ function renderVisitorDirectory() {
       .filter(({ name }) => name.toLocaleLowerCase("uk-UA").includes(query))
       .map(
         ({ name }) =>
-          `<div class="visitor-list-row"><span class="visitor-list-name">${esc(name)}</span><button type="button" data-visitor-name="${esc(name)}" aria-label="Деталі відвідувача ${esc(name)}" onclick="visitorDetails(this.dataset.visitorName)">ⓘ</button><button type="button" data-visitor-name="${esc(name)}" aria-label="Змінити ім’я ${esc(name)}" onclick="renameVisitor(this.dataset.visitorName)">✎</button><button type="button" data-visitor-name="${esc(name)}" aria-label="Видалити ім’я ${esc(name)}" onclick="deleteVisitor(this.dataset.visitorName)">×</button></div>`,
+          `<div class="visitor-list-row"><button class="visitor-list-name" type="button" data-visitor-name="${esc(name)}" onclick="visitorDetails(this.dataset.visitorName)">${esc(name)}</button><button type="button" data-visitor-name="${esc(name)}" aria-label="Змінити ім’я ${esc(name)}" onclick="renameVisitor(this.dataset.visitorName)">✎</button><button type="button" data-visitor-name="${esc(name)}" aria-label="Видалити ім’я ${esc(name)}" onclick="deleteVisitor(this.dataset.visitorName)">×</button></div>`,
       )
       .join("") || '<p class="muted">Відвідувачів не знайдено.</p>';
   const content = document.querySelector("#statisticsContent");

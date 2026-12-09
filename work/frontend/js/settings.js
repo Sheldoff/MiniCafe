@@ -291,7 +291,17 @@ function locationsPage(id = "", fromHistory = false) {
         : [editing.bar_target || "bar", editing.delivery_target || "delivery"]),
     basic = ["cash", "bar", "delivery"].includes(id),
     colors = [...new Set(rows.map((l) => l.color))];
-  host.innerHTML = `<section class="panel settings-page"><h2>${saved ? "Редагувати локацію" : "Створити локацію"}</h2><form id="locationForm"><label>Функціонал і група в меню<select id="locationKind" ${basic ? "disabled" : ""}><option value="cash">Каса</option><option value="bar">Бариста</option><option value="delivery">Видача</option></select></label><label>Назва в бічному меню<input id="locationName" maxlength="80" required value="${esc(editing.name)}"></label><div id="locationCashRules"><label class="location-target"><input id="guestNameRequired" type="checkbox" ${editing.guest_name_required ? "checked" : ""}>Ім’я гостя обов’язкове</label><label>Префікс автоматичного гостя<input id="guestPrefix" maxlength="40" value="${esc(editing.guest_prefix ?? "Гість №")}" autocomplete="off" spellcheck="false"></label><p class="muted">Текст перед номером зберігається точно, включно з пробілом у кінці. Наприклад: «Н» → Н2, «низ » → низ 2.</p><p class="muted">Номер додається під час оплати, якщо в касі натиснуто кнопку «№».</p><fieldset><legend>Куди відправляти замовлення</legend><p class="muted">Оберіть потрібних бариста та видачі. Напої йдуть тільки бариста, їжа — тільки на видачу. Якщо обрано кілька черг одного типу, відмітки виконання спільні. Якщо відповідної черги не обрано, використовується основна.</p><div id="locationTargets">${rows
+  const menuConfig = editing.guest_menu;
+  const menuSettings = `<fieldset class="location-guest-menu"><legend>Меню для відвідувачів</legend><label class="location-target"><input id="locationGuestMenu" type="checkbox" ${menuConfig ? "checked" : ""}>Окреме меню для цієї каси</label><label>Підпис у шапці<input id="locationMenuTitle" maxlength="40" value="${esc(menuConfig?.title || "")}"></label><details><summary>Позиції та ціни</summary>${data.products
+    .filter((product) => product.active)
+    .map((product) => {
+      const price = menuConfig?.prices[product.id];
+      return `<div class="location-menu-item"><label class="location-target"><input type="checkbox" data-menu-product="${product.id}" ${price !== undefined ? "checked" : ""}>${esc(product.name)}</label><input type="number" min="0" max="1000000" step="0.01" inputmode="decimal" value="${(price ?? product.price) / 100}" aria-label="Ціна для ${esc(product.name)}, грн"></div>`;
+    })
+    .join(
+      "",
+    )}</details>${saved && menuConfig ? '<button type="button" onclick="shareLocationGuestMenu(this)" data-location="' + saved.id + '">Посилання й QR-код</button><div class="location-menu-share" hidden></div>' : ""}</fieldset>`;
+  host.innerHTML = `<section class="panel settings-page"><h2>${saved ? "Редагувати локацію" : "Створити локацію"}</h2><form id="locationForm"><label>Функціонал і група в меню<select id="locationKind" ${basic ? "disabled" : ""}><option value="cash">Каса</option><option value="bar">Бариста</option><option value="delivery">Видача</option></select></label><label>Назва в бічному меню<input id="locationName" maxlength="80" required value="${esc(editing.name)}"></label><div id="locationCashRules">${menuSettings}<label class="location-target"><input id="guestNameRequired" type="checkbox" ${editing.guest_name_required ? "checked" : ""}>Ім’я гостя обов’язкове</label><label>Префікс автоматичного гостя<input id="guestPrefix" maxlength="40" value="${esc(editing.guest_prefix ?? "Гість №")}" autocomplete="off" spellcheck="false"></label><p class="muted">Текст перед номером зберігається точно, включно з пробілом у кінці. Наприклад: «Н» → Н2, «низ » → низ 2.</p><p class="muted">Номер додається під час оплати, якщо в касі натиснуто кнопку «№».</p><fieldset><legend>Куди відправляти замовлення</legend><p class="muted">Оберіть потрібних бариста та видачі. Напої йдуть тільки бариста, їжа — тільки на видачу. Якщо обрано кілька черг одного типу, відмітки виконання спільні. Якщо відповідної черги не обрано, використовується основна.</p><div id="locationTargets">${rows
     .filter((l) => l.kind !== "cash" && l.id !== id)
     .map(
       (l) =>
@@ -336,6 +346,25 @@ function locationsPage(id = "", fromHistory = false) {
         linked_cash: document.querySelector("#linkedCash").value,
         ...(document.querySelector("#locationKind").value === "cash"
           ? {
+              guest_menu: document.querySelector("#locationGuestMenu").checked
+                ? {
+                    title: document.querySelector("#locationMenuTitle").value,
+                    prices: Object.fromEntries(
+                      [
+                        ...document.querySelectorAll(
+                          "[data-menu-product]:checked",
+                        ),
+                      ].map((field) => [
+                        field.dataset.menuProduct,
+                        Math.round(
+                          field
+                            .closest(".location-menu-item")
+                            .querySelector("[type=number]").valueAsNumber * 100,
+                        ),
+                      ]),
+                    ),
+                  }
+                : null,
               guest_prefix: document.querySelector("#guestPrefix").value,
               guest_name_required:
                 document.querySelector("#guestNameRequired").checked,
@@ -448,4 +477,68 @@ function drawerLocationColor(id) {
   return /^#[a-fA-F0-9]{6}$/.test(saved?.color || "")
     ? `data-nav-color="${saved.color}" style="--nav-color:${saved.color}"`
     : "";
+}
+
+async function shareLocationGuestMenu(button) {
+  const host = button.nextElementSibling;
+  if (!host.hidden) {
+    host.hidden = true;
+    return;
+  }
+  const online = !!window.CafeCloud;
+  const url = new URL(online ? "/" : "/guest", location.origin);
+  url.searchParams.set("cash", button.dataset.location);
+  host.hidden = false;
+  host.innerHTML =
+    '<input type="url" readonly aria-label="Посилання на меню"><button type="button">Поділитися</button><div class="location-menu-qr"></div>';
+  const field = host.querySelector("input");
+  field.value = url.href;
+  host.querySelector("button").onclick = async () => {
+    try {
+      if (navigator.share) await navigator.share({ url: url.href });
+      else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(url.href);
+        toast("Посилання скопійовано");
+      } else field.select();
+    } catch {
+      field.select();
+    }
+  };
+  const qrHost = host.querySelector(".location-menu-qr");
+  if (!online) {
+    const image = new Image();
+    image.alt = "QR-код меню";
+    image.src =
+      "/api/public/menu-qr?cash=" +
+      encodeURIComponent(button.dataset.location) +
+      "&scheme=" +
+      url.protocol.slice(0, -1);
+    qrHost.append(image);
+    return;
+  }
+  if (!window.qrcode) {
+    const script = document.createElement("script");
+    script.src = "/qr-generator.js";
+    const loaded = new Promise((resolve, reject) => {
+      script.onload = resolve;
+      script.onerror = reject;
+    });
+    document.head.append(script);
+    try {
+      await loaded;
+    } catch {
+      qrHost.textContent = "Не вдалося завантажити QR-код";
+      return;
+    }
+  }
+  const qr = window.qrcode(0, "M");
+  qr.addData(url.href);
+  qr.make();
+  qrHost.innerHTML = qr.createSvgTag({
+    cellSize: 4,
+    margin: 16,
+    scalable: true,
+  });
+  qrHost.setAttribute("role", "img");
+  qrHost.setAttribute("aria-label", "QR-код меню");
 }

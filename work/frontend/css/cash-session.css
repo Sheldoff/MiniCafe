@@ -266,7 +266,6 @@
   position: absolute;
   font-size: 10px;
   color: var(--muted);
-  border-left: 1px solid var(--border);
   padding-left: 3px;
 }
 .minute-lane {
@@ -405,12 +404,7 @@ html.cafe-app
 }
 .minute-lane {
   display: block;
-  background-size: 76px 100%;
-  background-image: linear-gradient(
-    to right,
-    transparent 75px,
-    var(--border) 75px
-  );
+  background-image: none;
 }
 .minute-lane > details {
   position: absolute;
@@ -458,4 +452,35 @@ html.cafe-app
   .live-time-card > :is(h3, p) {
     padding-inline: 12px;
   }
+}
+
+.live-line {
+  height: clamp(185px, 36vw, 330px);
+  font-size: 9px;
+}
+.live-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.live-line [data-minute] {
+  fill: transparent;
+}
+.minute-lane summary {
+  gap: 0;
+}
+.timeline-product {
+  margin: 0;
+  line-height: 1;
+}
+
+.minute-lane summary {
+  grid-template-columns: repeat(3, 17px);
+  grid-auto-rows: 17px;
+  justify-content: center;
+  padding-inline: 0;
+}
+.timeline-product {
+  font-size: 21px;
+  width: 21px;
 }

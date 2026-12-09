@@ -126,6 +126,39 @@ try {
     1,
     "one use under concurrent cashiers",
   );
+  const cash = "loc-" + "b".repeat(32);
+  await call(
+    "location/save",
+    {
+      id: cash,
+      name: "Верх",
+      kind: "cash",
+      color: "#825533",
+      guest_menu: { title: "2 поверх", prices: { [p.id]: 4200 } },
+    },
+    "1",
+  );
+  const scoped = await call("public/menu?cash=" + cash);
+  assert.equal(scoped.menu_title, "2 поверх");
+  assert.deepEqual(
+    scoped.products.map(({ id, price }) => [id, price]),
+    [[p.id, 4200]],
+  );
+  const scopedCode = await call("public/code", {
+    cash,
+    mode: "code",
+    items: [{ id: p.id, qty: 1 }],
+  });
+  await call("guest-code", { code: scopedCode.code }, "1", 400);
+  assert.equal(
+    (await call("guest-code", { code: scopedCode.code, cash }, "1")).items[0]
+      .price,
+    4200,
+  );
+  assert.equal(
+    (await call("public/menu")).products.find(({ id }) => id === p.id).price,
+    p.price,
+  );
   await call("public-settings", { enabled: false }, "1");
   assert.equal((await call("public/menu")).products.length, 0);
   await call("public/code", { items: [{ id: p.id, qty: 1 }] }, undefined, 403);

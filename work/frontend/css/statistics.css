@@ -497,7 +497,7 @@
 
 .visitor-list-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, 35px);
+  grid-template-columns: minmax(0, 1fr) repeat(2, 35px);
   gap: 6px;
   align-items: center;
   padding: 3px 0;
@@ -615,4 +615,13 @@
   border: 0;
   color: inherit;
   box-shadow: none;
+}
+
+.visitor-list-row .visitor-list-name {
+  width: 100%;
+  height: auto;
+  padding-inline: 8px;
+  text-align: start;
+  border-color: transparent;
+  background: transparent;
 }

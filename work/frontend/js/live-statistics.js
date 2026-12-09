@@ -7,7 +7,7 @@ const chartClock = new Intl.DateTimeFormat("uk-UA", {
 });
 
 function liveChart(rows) {
-  const heading = "<h3>Час і кількість замовлених позицій</h3>";
+  const heading = "<h3>Замовлення</h3>";
   if (!rows.length)
     return (
       '<section class="live-card live-time-card">' +
@@ -22,15 +22,11 @@ function liveChart(rows) {
     intervals ? 36 + (294 * (at - first)) / (last - first) : 183;
   const points = rows.map((row) => {
     const at = Date.parse(row.time);
-    const items = [...(row.items || [])]
-      .map(([name, qty]) => qty + " × " + name)
-      .join(", ");
     return {
       at,
       x: xFor(at),
       y: 153 - (122 * row.qty) / max,
       qty: row.qty,
-      items,
     };
   });
   const tickCount = Math.min(3, intervals);
@@ -38,15 +34,32 @@ function liveChart(rows) {
     const at =
       first +
       (tickCount ? Math.round((intervals * i) / tickCount) : 0) * chartMinute;
-    return `<text x="${xFor(at)}" y="171" text-anchor="middle">${chartClock.format(at)}</text>`;
+    return `<path class="live-chart-grid" d="M${xFor(at)} 29V158"/><text x="${xFor(at)}" y="171" text-anchor="middle">${chartClock.format(at)}</text>`;
   }).join("");
   const dots = points
     .map(
-      ({ at, x, y, qty, items }) =>
-        `<circle cx="${x}" cy="${y}" r="${qty ? 3 : 2}" data-minute="${at}" data-qty="${qty}" data-items="${esc(items)}" ${qty || points.length === 1 ? 'tabindex="0" role="button"' : ""} aria-label="${chartClock.format(at)} · ${qty} шт."></circle>`,
+      ({ at, x, y, qty }) =>
+        `<circle cx="${x}" cy="${y}" r="6" data-minute="${at}" data-qty="${qty}" ${qty || points.length === 1 ? 'tabindex="0" role="button"' : ""} aria-label="${chartClock.format(at)} · ${qty} шт."></circle>`,
     )
     .join("");
-  return `<section class="live-card live-time-card">${heading}<div class="live-line-scroll"><svg class="live-line" viewBox="0 0 352 192" role="group" aria-label="Кількість замовлених позицій за хвилину" data-first="${first}" data-last="${last}" onclick="showLiveChartPoint(this,event)" onkeydown="showLiveChartPoint(this,event)"><text x="36" y="18">Кількість позицій, шт.</text><path d="M36 29V153H332" fill="none" stroke="currentColor"/><text x="30" y="35" text-anchor="end">${max}</text><text x="30" y="157" text-anchor="end">0</text><polyline points="${points.map((p) => p.x + "," + p.y).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2"/>${dots}${ticks}<text x="332" y="189" text-anchor="end">Час · 1 хв</text><circle class="live-chart-selected" r="5" hidden></circle></svg></div><p class="live-chart-value" aria-live="polite">Натисніть на графік, щоб переглянути дані за хвилину.</p></section>`;
+  const yTicks = Array.from({ length: Math.min(4, max) + 1 }, (_, i) =>
+    Math.round((i * max) / Math.min(4, max)),
+  )
+    .map((value) => {
+      const y = 153 - (122 * value) / max;
+      return `<path class="live-chart-grid" d="M32 ${y}H332"/><text x="28" y="${y + 4}" text-anchor="end">${value}</text>`;
+    })
+    .join("");
+  const curve = points
+    .map((p, i) => {
+      if (!i)
+        return points.length === 1 ? `M${p.x - 3} ${p.y}h6` : `M${p.x} ${p.y}`;
+      const prev = points[i - 1],
+        middle = (prev.x + p.x) / 2;
+      return `C${middle} ${prev.y} ${middle} ${p.y} ${p.x} ${p.y}`;
+    })
+    .join(" ");
+  return `<section class="live-card live-time-card">${heading}<div class="live-line-scroll"><svg class="live-line" viewBox="0 0 352 192" preserveAspectRatio="none" role="group" aria-label="Кількість замовлених позицій за хвилину" data-first="${first}" data-last="${last}" onclick="showLiveChartPoint(this,event)" onkeydown="showLiveChartPoint(this,event)"><text x="36" y="18">Кількість позицій, шт.</text>${ticks}${yTicks}<path d="M36 29V153H332" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/><path d="${curve}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>${dots}<text x="332" y="189" text-anchor="end">Час · 1 хв</text><circle class="live-chart-selected" r="5" hidden></circle></svg></div><p class="live-chart-value" aria-live="polite">Натисніть на графік, щоб переглянути дані за хвилину.</p></section>`;
 }
 function showLiveChartPoint(svg, event) {
   if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
@@ -81,11 +94,7 @@ function selectLiveMinute(svg, at) {
   const card = svg.closest(".live-time-card");
   card.dataset.activeMinute = at;
   card.querySelector(".live-chart-value").textContent =
-    chartClock.format(at) +
-    " · " +
-    (dot?.dataset.qty || 0) +
-    " шт." +
-    (dot?.dataset.items ? " · " + dot.dataset.items : "");
+    chartClock.format(at) + " · " + (dot?.dataset.qty || 0) + " шт.";
 }
 function liveShare(value, total) {
   return (total > 0 ? Math.max(0, value) / total : 0).toLocaleString("uk-UA", {
@@ -102,16 +111,37 @@ function chartHeading(title, key) {
   return `<div class="live-chart-heading"><h3>${esc(title)}</h3><button type="button" class="chart-mode" aria-label="${esc(title)} · ${pie ? "Показати смуги" : "Показати кругову діаграму"}" aria-pressed="${pie}" onclick="toggleLiveChart('${key}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${icon}</svg></button></div>`;
 }
 function toggleLiveChart(key) {
-  const active = document.activeElement;
-  const old = [...document.querySelectorAll(".chart-mode")].indexOf(active);
+  const selector = `[data-chart-card="${key}"]`;
+  const height = document.querySelector(selector)?.offsetHeight;
   if (liveChartModes.has(key)) liveChartModes.delete(key);
   else liveChartModes.add(key);
   if (liveStatsLast) replaceStatistics(liveStatisticsMarkup(liveStatsLast.r));
-  document.querySelectorAll(".chart-mode")[old]?.focus({ preventScroll: true });
+  const card = document.querySelector(selector);
+  if (!card) return;
+  const button = card.querySelector(".chart-mode");
+  button.focus({ preventScroll: true });
+  if (height) {
+    motion(
+      card,
+      [
+        { height: height + "px", overflow: "hidden" },
+        { height: card.offsetHeight + "px", overflow: "hidden" },
+      ],
+      240,
+    );
+    motion(
+      button.querySelector("svg"),
+      [
+        { opacity: 0, transform: "rotate(-35deg) scale(.72)" },
+        { opacity: 1, transform: "none" },
+      ],
+      240,
+    );
+  }
 }
 function liveBreakdown(key, title, rows, currency, controls = "") {
   const chart = liveChartModes.has(key) ? livePie : liveBars;
-  return `<section class="live-card">${chartHeading(title, key)}${controls}${chart(rows, currency)}</section>`;
+  return `<section class="live-card" data-chart-card="${key}">${chartHeading(title, key)}${controls}${chart(rows, currency)}</section>`;
 }
 function liveBars(rows, currency) {
   const total = rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
