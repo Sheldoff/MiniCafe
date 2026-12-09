@@ -341,10 +341,20 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       assert.equal(await p.locator("#locationKind").isDisabled(), true);
       await p.locator("#locationName").fill("Бариста головний");
       await p.locator("#locationColor").fill("#2255aa");
+      await p.waitForFunction(() =>
+        data.locations.some(
+          (l) => l.id === "bar" && l.color.toLowerCase() === "#2255aa",
+        ),
+      );
       await p.locator("#locationError").getByText("Збережено").waitFor();
       await p.goBack();
       await p.locator(".location-list").waitFor();
       await p.evaluate(() => change("bar"));
+      await p.waitForFunction(
+        () =>
+          getComputedStyle(document.querySelector("header")).backgroundColor ===
+          "rgb(34, 85, 170)",
+      );
       assert.equal(
         await p
           .locator("header")
