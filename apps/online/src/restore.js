@@ -223,6 +223,29 @@ export function restoreData(before, input) {
   d.expenses_version = (before.expenses_version || 0) + 1;
   d.revision = before.revision;
   // Keep only documented metadata; imported keys must not change server settings.
+  const orderCounters = new Map(d.sessions.map((session) => [session.id, 1]));
+  for (const order of d.orders) {
+    const sid = order.number_session_id || order.session_id;
+    const number = order.session_number;
+    if (orderCounters.has(sid) && Number.isSafeInteger(number) && number > 0)
+      orderCounters.set(sid, Math.max(orderCounters.get(sid), number + 1));
+  }
+  for (const order of [...d.orders].sort((a, b) => a.id - b.id)) {
+    if (
+      order.session_number ||
+      !order.session_id ||
+      !orderCounters.has(order.session_id)
+    )
+      continue;
+    order.number_session_id = order.session_id;
+    order.session_number = orderCounters.get(order.session_id);
+    orderCounters.set(order.session_id, order.session_number + 1);
+  }
+  for (const row of d.sessions)
+    row.next_order_number = Math.max(
+      Number.isSafeInteger(row.next_order_number) ? row.next_order_number : 1,
+      orderCounters.get(row.id),
+    );
   return Object.fromEntries(
     [
       "locations",

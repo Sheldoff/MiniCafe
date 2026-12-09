@@ -113,6 +113,16 @@ function session(d, name = "") {
     }
   return id;
 }
+function numberSessionOrder(d, order, sessionId) {
+  if (order.number_session_id === sessionId && order.session_number)
+    return order.session_number;
+  const current = find(d.sessions, sessionId);
+  const number = current.next_order_number || 1;
+  current.next_order_number = number + 1;
+  order.number_session_id = sessionId;
+  order.session_number = number;
+  return number;
+}
 function requestId(id) {
   if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(id))
     fail("Некоректний номер запиту");
@@ -398,6 +408,7 @@ export function mutate(
         return {
           result: {
             id: existing.id,
+            session_number: existing.session_number,
             ...(existing.payment_pending ? { payment_pending: true } : {}),
           },
           changed,
@@ -419,6 +430,7 @@ export function mutate(
           existing.cash_location || "cash",
         );
       existing.session_id = d.active_session || session(d);
+      numberSessionOrder(d, existing, existing.session_id);
       existing.paid_at = now();
       delete existing.payment_pending;
       delete existing.stats_cleared;
@@ -426,7 +438,14 @@ export function mutate(
         changed.add(key);
         d.versions[key] = (d.versions[key] || 0) + 1;
       }
-      return { result: { id: existing.id, payment_pending: false }, changed };
+      return {
+        result: {
+          id: existing.id,
+          session_number: existing.session_number,
+          payment_pending: false,
+        },
+        changed,
+      };
     }
     if (input.settle_payment === true) fail("Замовлення до оплати не знайдено");
     const deferred = input.defer_payment === true && !input.gift;
@@ -511,7 +530,8 @@ export function mutate(
       if (cashId === "cash") d.next_guest_number = number + 1;
     }
     if (!guest) guest = "Гість";
-    const sid = deferred ? 0 : d.active_session || session(d);
+    const numberSession = d.active_session || (deferred ? 0 : session(d));
+    const sid = deferred ? 0 : numberSession;
     orders.push({
       id,
       request: idempotency,
@@ -526,9 +546,13 @@ export function mutate(
       events: [],
       ...(deferred ? { payment_pending: true } : { payment }),
     });
-    applyRouting(orders[orders.length - 1], input, d.locations || []);
+    const saved = orders.at(-1);
+    applyRouting(saved, input, d.locations || []);
     result = {
       id,
+      ...(numberSession
+        ? { session_number: numberSessionOrder(d, saved, numberSession) }
+        : {}),
       ...(deferred ? { payment_pending: true } : {}),
       ...(input.number_guest ? { guest_number: guestNumber } : {}),
     };

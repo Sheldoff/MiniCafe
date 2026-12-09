@@ -1,4 +1,4 @@
-import {filterState} from "../src/auth.js";
+import { filterState } from "../src/auth.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mutate, report } from "../src/domain.js";
@@ -88,20 +88,49 @@ test("independent cash numbering preserves exact prefixes, names/retries/backup;
     new URLSearchParams({ session: String(sid), live: "1" }),
   ).live;
   assert.equal(live.events.length, 6);
-  assert.equal(live.events.at(-1).items[0].price,5000);
-  assert.equal(live.events.at(-1).payment.card_amount,5000);
-  assert.equal(live.events.at(-1).items[0].destinations[0].route,"bar");
+  assert.equal(live.events.at(-1).items[0].price, 5000);
+  assert.equal(live.events.at(-1).payment.card_amount, 5000);
+  assert.equal(live.events.at(-1).items[0].destinations[0].route, "bar");
   assert(
     live.events.some(
       (e) => e.cash_location === two && e.items[0].name === "Кава",
     ),
   );
-  const scoped=filterState({...structuredClone(d),can_undo_issue:{}},{role:"cash",location:two});
-  assert.deepEqual(scoped.next_guest_numbers,{[two]:d.next_guest_numbers[two]});
-  assert.equal(scoped.next_guest_number,d.next_guest_numbers[two]);
-  const bar=filterState({...structuredClone(d),can_undo_issue:{}},{role:"bar"});
-  assert(!("next_guest_numbers" in bar));assert(!("next_guest_number" in bar));
+  const scoped = filterState(
+    { ...structuredClone(d), can_undo_issue: {} },
+    { role: "cash", location: two },
+  );
+  assert.deepEqual(scoped.next_guest_numbers, {
+    [two]: d.next_guest_numbers[two],
+  });
+  assert.equal(scoped.next_guest_number, d.next_guest_numbers[two]);
+  const bar = filterState(
+    { ...structuredClone(d), can_undo_issue: {} },
+    { role: "bar" },
+  );
+  assert(!("next_guest_numbers" in bar));
+  assert(!("next_guest_number" in bar));
   assert.throws(() =>
     restoreData(d, { ...structuredClone(d), next_guest_numbers: { cash: -1 } }),
   );
+});
+
+test("session order numbers span cashiers and survive retries and a restore", () => {
+  let d = state();
+  mutate(d, "location/save", loc(two, ""));
+  const one = mutate(d, "order", {
+    ...sale("one"),
+    number_guest: false,
+  }).result;
+  const twoCash = mutate(d, "order", {
+    ...sale("two", two),
+    number_guest: false,
+  }).result;
+  assert.deepEqual([one.session_number, twoCash.session_number], [1, 2]);
+  assert.equal(mutate(d, "order", sale("one")).result.session_number, 1);
+  d = restoreData(d, structuredClone(d));
+  assert.equal(mutate(d, "order", sale("three")).result.session_number, 3);
+  mutate(d, "session/end", {});
+  mutate(d, "session/start", { name: "Наступна" });
+  assert.equal(mutate(d, "order", sale("four", two)).result.session_number, 1);
 });

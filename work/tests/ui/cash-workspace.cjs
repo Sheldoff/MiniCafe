@@ -89,13 +89,13 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         await page.locator("#locationColorHex").inputValue(),
         "#283D85",
       );
-      await page.locator("#guestPrefix").fill("низ ");
-      await page.locator("#locationForm [type=submit]").click();
       await page.waitForFunction(
         (id) =>
-          data.locations.find((l) => l.id === id)?.guest_prefix === "низ ",
+          data.locations.find((l) => l.id === id)?.color.toLowerCase() ===
+          "#283d85",
         cash,
       );
+      await page.goBack();
       await page.locator("#locationForm").waitFor({ state: "detached" });
       assert.equal(
         (await read("backup")).locations
@@ -140,11 +140,6 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { id, guest, pid: product.id },
         );
-        if (!guest) {
-          if (await page.locator("#cartTab").isVisible())
-            await page.locator("#cartTab").click();
-          await page.locator("#numberGuest").click();
-        }
         await page.evaluate(() => send("card"));
         await page.waitForFunction(() => !busy && cart.length === 0);
       };
@@ -155,19 +150,20 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       const backup = await read("backup");
       assert.deepEqual(
         backup.orders.map((o) => o.guest),
-        ["Гість №1", "низ 1", "Олена", "низ 2"],
+        ["Гість", "Гість", "Олена", "Гість"],
       );
-      assert.equal(
-        await page.locator("#numberGuest").getAttribute("title"),
-        "Наступний номер: низ 3",
+      assert.deepEqual(
+        backup.orders.map((o) => o.session_number),
+        [1, 2, 3, 4],
       );
+      assert.equal(await page.locator("#numberGuest").count(), 0);
       await page.evaluate(() => loadCardPayments());
       assert.equal(await page.locator(".card-payment-row").count(), 3);
       await page.evaluate(() => change("cash"));
       await page.waitForFunction(() => cardPaymentRows.length === 1);
       assert.equal(
         await page.locator(".card-payment-row b").innerText(),
-        "Гість №1",
+        "Гість",
       );
       const cashHeader = await page
         .locator("header")

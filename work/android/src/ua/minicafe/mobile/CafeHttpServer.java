@@ -317,10 +317,10 @@ public final class CafeHttpServer extends NanoHTTPD {
         throw new IllegalArgumentException("Некоректне посилання");
       if (!guestRate(s.getRemoteIpAddress()))
         return newFixedLengthResponse(Response.Status.TOO_MANY_REQUESTS, "text/plain", "Too many requests");
-      store.publicMenu(cash);
+      store.publicMenu("cash".equals(cash) ? "" : cash);
       String scheme = "https".equals(s.getParms().get("scheme")) ? "https" : "http";
       com.google.zxing.common.BitMatrix qr = new com.google.zxing.qrcode.QRCodeWriter()
-          .encode(scheme + "://" + host + "/guest?cash=" + cash, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0);
+          .encode(scheme + "://" + host + "/guest" + ("cash".equals(cash) ? "" : "?cash=" + cash), com.google.zxing.BarcodeFormat.QR_CODE, 0, 0);
       StringBuilder svg = new StringBuilder("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ")
           .append(qr.getWidth()).append(" ").append(qr.getHeight())
           .append("' shape-rendering='crispEdges'><rect width='100%' height='100%' fill='white'/><path d='");

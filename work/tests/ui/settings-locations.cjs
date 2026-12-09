@@ -60,7 +60,8 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       await p.locator("#locationKind").selectOption("delivery");
       await p.locator("#locationName").fill("Видача низ тест");
       await p.locator("#locationColor").fill("#446688");
-      await p.locator("#locationForm [type=submit]").click();
+      await p.locator("#locationError").getByText("Збережено").waitFor();
+      await p.goBack();
       await p.waitForFunction(() =>
         data.locations?.some((l) => l.name === "Видача низ тест"),
       );
@@ -77,7 +78,8 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         await checkbox.uncheck();
       await p.locator(`#locationTargets input[value="${delivery}"]`).check();
       await p.locator('#locationTargets input[value="bar"]').check();
-      await p.locator("#locationForm [type=submit]").click();
+      await p.locator("#locationError").getByText("Збережено").waitFor();
+      await p.goBack();
       await p.waitForFunction(() =>
         data.locations?.some((l) => l.name === "Каса низ тест"),
       );
@@ -94,7 +96,13 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         })
         .click();
       await p.locator("#linkedCash").selectOption(cashId);
-      await p.locator("#locationForm [type=submit]").click();
+      await p.waitForFunction(
+        ({ delivery, cashId }) =>
+          data.locations.find((l) => l.id === delivery)?.linked_cash === cashId,
+        { delivery, cashId },
+      );
+      await p.locator("#locationError").getByText("Збережено").waitFor();
+      await p.goBack();
       await p.locator(".location-list").waitFor();
       assert.equal(
         await p.locator("#main button").filter({ hasText: /^←/ }).count(),
@@ -333,7 +341,8 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
       assert.equal(await p.locator("#locationKind").isDisabled(), true);
       await p.locator("#locationName").fill("Бариста головний");
       await p.locator("#locationColor").fill("#2255aa");
-      await p.locator("#locationForm [type=submit]").click();
+      await p.locator("#locationError").getByText("Збережено").waitFor();
+      await p.goBack();
       await p.locator(".location-list").waitFor();
       await p.evaluate(() => change("bar"));
       assert.equal(
@@ -356,7 +365,8 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         .click();
       await p.locator("#locationKind").selectOption("delivery");
       await p.locator("#locationName").fill("Тимчасова");
-      await p.locator("#locationForm [type=submit]").click();
+      await p.locator("#locationError").getByText("Збережено").waitFor();
+      await p.goBack();
       await p.locator(".location-list").waitFor();
       await p
         .getByRole("button", { name: "Редагувати Тимчасова", exact: true })
@@ -367,7 +377,8 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         .getByRole("button", { name: "Редагувати Тимчасова", exact: true })
         .click();
       await p.locator("#locationKind").selectOption("bar");
-      await p.locator("#locationForm [type=submit]").click();
+      await p.locator("#locationError").getByText("Збережено").waitFor();
+      await p.goBack();
       await p.locator(".location-list").waitFor();
       assert.equal(
         await p.evaluate(

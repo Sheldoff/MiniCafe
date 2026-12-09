@@ -297,8 +297,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         statsTabChange("online");
       });
       await page.locator(".live-dashboard").waitFor();
-      await page.locator(".live-line [data-minute]").first().click();
-      assert.match(await page.locator(".live-chart-value").innerText(), /шт\./);
+      await page.locator(".live-line").waitFor();
+      assert.ok(await page.locator(".live-chart-grid").count());
+      assert.equal(await page.locator(".live-line [data-minute]").count(), 0);
       const timelineSize = await page.evaluate(() => {
         const order = liveStatsLast.r.live.events[0];
         const make = (date) => ({ ...order, created: date });
@@ -327,21 +328,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           .count(),
         1,
       );
-      const sessionOrdersButton = page.locator(".minute-list > button");
-      await sessionOrdersButton.click();
-      await page
-        .locator(".session-orders-table tbody tr")
-        .first()
-        .waitFor({ state: "visible" });
-      assert.equal(
-        await sessionOrdersButton.getAttribute("aria-expanded"),
-        "true",
-      );
-      await sessionOrdersButton.click();
-      assert.equal(
-        await sessionOrdersButton.getAttribute("aria-expanded"),
-        "false",
-      );
+      assert.equal(await page.locator(".session-orders-table").count(), 0);
       const comparisonMode = page.getByRole("button", {
         name: /^Порівняння ·/,
       });

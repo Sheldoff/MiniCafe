@@ -14,6 +14,7 @@ function setLocationColor(color) {
   const preview = document.querySelector("#locationColorPreview");
   preview.style.background = color;
   preview.style.color = locationTextColor(color);
+  native.closest("form")?.dispatchEvent(new Event("input"));
 }
 function bindLocationColor() {
   document.querySelector("#locationColor").oninput = (e) =>
@@ -305,42 +306,11 @@ function minuteTimeline(live) {
           ),
         ),
       );
-      return `<div class="minute-lane" style="min-height:${32 + rows * 24}px" data-popup-side="${index < cashes.length / 2 ? "above" : "below"}"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="left:${((at - start) / columns) * 100}%"><summary aria-label="${orders.length} замовлень, ${time(at * 60000)}">${timelineProducts(orders)}</summary><div class="timeline-popup" popover="manual"><b>${time(at * 60000)}</b>${orders.map((e) => `<p><strong>${esc(e.guest || "Гість")}</strong> · №${e.id} · ${money(e.payment?.total ?? e.items.filter((i) => i.status !== "cancelled").reduce((total, i) => total + i.qty * i.price, 0))}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
+      return `<div class="minute-lane" style="min-height:${32 + rows * 24}px" data-popup-side="${index < cashes.length / 2 ? "above" : "below"}"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="left:${((at - start) / columns) * 100}%"><summary aria-label="${orders.length} замовлень, ${time(at * 60000)}">${timelineProducts(orders)}</summary><div class="timeline-popup" popover="manual"><b>${time(at * 60000)}</b>${orders.map((e) => `<p><strong>${esc(e.guest || "Гість")}</strong> · #${e.session_number ?? e.id} · ${money(e.payment?.total ?? e.items.filter((i) => i.status !== "cancelled").reduce((total, i) => total + i.qty * i.price, 0))}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
     })
     .join(
       "",
-    )}</div></div><p class="muted">Від першого до останнього замовлення · крок 1 хв. Натисніть іконки, щоб переглянути позиції.</p>${sessionOrdersTable(list, time)}</section>`;
-}
-
-function sessionOrdersTable(orders, time) {
-  return `<div class="minute-list"><button type="button" aria-expanded="false" aria-controls="sessionOrdersTable" onclick="toggleSessionOrders(this)">Замовлення сесії <span aria-hidden="true">⌄</span></button><div class="session-orders-reveal" id="sessionOrdersTable" inert><div><div class="report-table-wrap" role="region" aria-label="Замовлення сесії" tabindex="0"><table class="report-table session-orders-table"><thead><tr><th>Час</th><th>№</th><th>Каса</th><th>Гість</th><th>Позиції</th><th>Сума</th></tr></thead><tbody>${orders
-    .map((e) => {
-      const total =
-        e.payment?.total ??
-        e.items.reduce(
-          (sum, item) =>
-            sum + (item.status === "cancelled" ? 0 : item.qty * item.price),
-          0,
-        );
-      const items = e.items
-        .map(
-          (item) =>
-            item.qty +
-            " × " +
-            esc(item.name) +
-            (item.status === "cancelled" ? " (скасовано)" : ""),
-        )
-        .join(", ");
-      return `<tr><td data-label="Час">${time(Date.parse(e.created.replace(" ", "T") + "Z"))}</td><td data-label="№">${e.id}</td><td data-label="Каса">${esc(locationInfo(e.cash_location)?.name || "Архівна каса")}</td><td data-label="Гість">${esc(e.guest || "Гість")}</td><td data-label="Позиції">${items}</td><td data-label="Сума">${money(total)}</td></tr>`;
-    })
-    .join("")}</tbody></table></div></div></div></div>`;
-}
-function toggleSessionOrders(
-  button,
-  open = button.getAttribute("aria-expanded") === "false",
-) {
-  button.setAttribute("aria-expanded", String(open));
-  button.nextElementSibling.inert = !open;
+    )}</div></div><p class="muted">Від першого до останнього замовлення · крок 1 хв. Натисніть іконки, щоб переглянути позиції.</p></section>`;
 }
 
 let analyticsGroup = "cash",

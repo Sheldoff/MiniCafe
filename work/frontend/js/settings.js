@@ -292,7 +292,7 @@ function locationsPage(id = "", fromHistory = false) {
     basic = ["cash", "bar", "delivery"].includes(id),
     colors = [...new Set(rows.map((l) => l.color))];
   const menuConfig = editing.guest_menu;
-  const menuSettings = `<fieldset class="location-guest-menu"><legend>Меню для відвідувачів</legend><label class="location-target"><input id="locationGuestMenu" type="checkbox" ${menuConfig ? "checked" : ""}>Окреме меню для цієї каси</label><label>Підпис у шапці<input id="locationMenuTitle" maxlength="40" value="${esc(menuConfig?.title || "")}"></label><details><summary>Позиції та ціни</summary>${data.products
+  const menuSettings = `<fieldset class="location-guest-menu"><legend>Меню для відвідувачів</legend><label class="location-target"><input id="locationGuestMenu" type="checkbox" ${menuConfig ? "checked" : ""}>${id === "cash" ? "Налаштувати головне меню" : "Окреме меню для цієї каси"}</label><label>Підпис у шапці<input id="locationMenuTitle" maxlength="40" value="${esc(menuConfig?.title || "")}"></label><details><summary>Позиції та ціни</summary>${data.products
     .filter((product) => product.active)
     .map((product) => {
       const price = menuConfig?.prices[product.id];
@@ -300,8 +300,8 @@ function locationsPage(id = "", fromHistory = false) {
     })
     .join(
       "",
-    )}</details>${saved && menuConfig ? '<button type="button" onclick="shareLocationGuestMenu(this)" data-location="' + saved.id + '">Посилання й QR-код</button><div class="location-menu-share" hidden></div>' : ""}</fieldset>`;
-  host.innerHTML = `<section class="panel settings-page"><h2>${saved ? "Редагувати локацію" : "Створити локацію"}</h2><form id="locationForm"><label>Функціонал і група в меню<select id="locationKind" ${basic ? "disabled" : ""}><option value="cash">Каса</option><option value="bar">Бариста</option><option value="delivery">Видача</option></select></label><label>Назва в бічному меню<input id="locationName" maxlength="80" required value="${esc(editing.name)}"></label><div id="locationCashRules">${menuSettings}<label class="location-target"><input id="guestNameRequired" type="checkbox" ${editing.guest_name_required ? "checked" : ""}>Ім’я гостя обов’язкове</label><label>Префікс автоматичного гостя<input id="guestPrefix" maxlength="40" value="${esc(editing.guest_prefix ?? "Гість №")}" autocomplete="off" spellcheck="false"></label><p class="muted">Текст перед номером зберігається точно, включно з пробілом у кінці. Наприклад: «Н» → Н2, «низ » → низ 2.</p><p class="muted">Номер додається під час оплати, якщо в касі натиснуто кнопку «№».</p><fieldset><legend>Куди відправляти замовлення</legend><p class="muted">Оберіть потрібних бариста та видачі. Напої йдуть тільки бариста, їжа — тільки на видачу. Якщо обрано кілька черг одного типу, відмітки виконання спільні. Якщо відповідної черги не обрано, використовується основна.</p><div id="locationTargets">${rows
+    )}</details><button id="locationMenuLink" type="button" onclick="shareLocationGuestMenu(this)" ${id === "cash" || (saved && menuConfig) ? "" : "hidden"}>Посилання й QR-код</button><div class="location-menu-share" hidden></div></fieldset>`;
+  host.innerHTML = `<section class="panel settings-page"><h2>${saved ? "Редагувати локацію" : "Створити локацію"}</h2><form id="locationForm"><label>Функціонал і група в меню<select id="locationKind" ${basic ? "disabled" : ""}><option value="cash">Каса</option><option value="bar">Бариста</option><option value="delivery">Видача</option></select></label><label>Назва в бічному меню<input id="locationName" maxlength="80" required value="${esc(editing.name)}"></label><div id="locationCashRules">${menuSettings}<label class="location-target"><input id="guestNameRequired" type="checkbox" ${editing.guest_name_required ? "checked" : ""}>Ім’я гостя обов’язкове</label><fieldset><legend>Куди відправляти замовлення</legend><p class="muted">Оберіть потрібних бариста та видачі. Напої йдуть тільки бариста, їжа — тільки на видачу. Якщо обрано кілька черг одного типу, відмітки виконання спільні. Якщо відповідної черги не обрано, використовується основна.</p><div id="locationTargets">${rows
     .filter((l) => l.kind !== "cash" && l.id !== id)
     .map(
       (l) =>
@@ -317,7 +317,7 @@ function locationsPage(id = "", fromHistory = false) {
     )
     .join(
       "",
-    )}</select></label><fieldset class="location-color-editor"><legend>Колір локації</legend><div class="location-color-fields"><label class="color-preview" id="locationColorPreview" style="background:${editing.color};color:${locationTextColor(editing.color)}"><span>Обрати колір</span><input aria-label="Колір локації" id="locationColor" type="color" value="${editing.color}"></label><label>HEX<input id="locationColorHex" value="${editing.color}" pattern="#?[a-fA-F0-9]{6}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="HEX кольору"></label></div><div class="color-rgb">${["R", "G", "B"].map((c, n) => `<label>${c}<input id="color${c}" type="number" min="0" max="255" step="1" inputmode="numeric" value="${parseInt(editing.color.slice(1 + n * 2, 3 + n * 2), 16)}"></label>`).join("")}</div><p class="muted">Колір зберігається для всіх тем. Контраст написів підбирається автоматично.</p></fieldset><div class="location-presets" aria-label="Кольори наявних локацій">${colors.map((color) => `<button type="button" aria-label="Обрати колір ${color}" style="background:${color};color:${locationTextColor(color)}" onclick="setLocationColor('${color}')">✓</button>`).join("")}</div><p id="locationError" role="status"></p><button class="primary" type="submit">Зберегти локацію</button>${saved && !basic ? `<button type="button" class="remove" onclick="deleteLocation('${saved.id}',this)">Видалити локацію</button>` : ""}</form></section>`;
+    )}</select></label><fieldset class="location-color-editor"><legend>Колір локації</legend><div class="location-color-fields"><label class="color-preview" id="locationColorPreview" style="background:${editing.color};color:${locationTextColor(editing.color)}"><span>Обрати колір</span><input aria-label="Колір локації" id="locationColor" type="color" value="${editing.color}"></label><label>HEX<input id="locationColorHex" value="${editing.color}" pattern="#?[a-fA-F0-9]{6}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="HEX кольору"></label></div><div class="color-rgb">${["R", "G", "B"].map((c, n) => `<label>${c}<input id="color${c}" type="number" min="0" max="255" step="1" inputmode="numeric" value="${parseInt(editing.color.slice(1 + n * 2, 3 + n * 2), 16)}"></label>`).join("")}</div><p class="muted">Колір зберігається для всіх тем. Контраст написів підбирається автоматично.</p></fieldset><div class="location-presets" aria-label="Кольори наявних локацій">${colors.map((color) => `<button type="button" aria-label="Обрати колір ${color}" style="background:${color};color:${locationTextColor(color)}" onclick="setLocationColor('${color}')">✓</button>`).join("")}</div><p id="locationError" role="status"></p>${saved && !basic ? `<button type="button" class="remove" onclick="deleteLocation('${saved.id}',this)">Видалити локацію</button>` : ""}</form></section>`;
   bindLocationColor();
   document.querySelector("#locationKind").value = editing.kind;
   const update = () => {
@@ -326,67 +326,112 @@ function locationsPage(id = "", fromHistory = false) {
     document.querySelector("#locationCashRules").hidden =
       document.querySelector("#locationKind").value !== "cash";
   };
-  document.querySelector("#locationKind").onchange = update;
-  update();
-  document.querySelector("#locationForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const b = e.currentTarget.querySelector("[type=submit]");
-    b.disabled = true;
-    try {
-      await post("location/save", {
-        id:
-          saved?.id ||
-          "loc-" +
-            [...crypto.getRandomValues(new Uint8Array(16))]
-              .map((v) => v.toString(16).padStart(2, "0"))
-              .join(""),
-        name: document.querySelector("#locationName").value,
-        kind: document.querySelector("#locationKind").value,
-        color: document.querySelector("#locationColor").value,
-        linked_cash: document.querySelector("#linkedCash").value,
-        ...(document.querySelector("#locationKind").value === "cash"
-          ? {
-              guest_menu: document.querySelector("#locationGuestMenu").checked
-                ? {
-                    title: document.querySelector("#locationMenuTitle").value,
-                    prices: Object.fromEntries(
-                      [
-                        ...document.querySelectorAll(
-                          "[data-menu-product]:checked",
-                        ),
-                      ].map((field) => [
-                        field.dataset.menuProduct,
-                        Math.round(
-                          field
-                            .closest(".location-menu-item")
-                            .querySelector("[type=number]").valueAsNumber * 100,
-                        ),
-                      ]),
-                    ),
-                  }
-                : null,
-              guest_prefix: document.querySelector("#guestPrefix").value,
-              guest_name_required:
-                document.querySelector("#guestNameRequired").checked,
-              targets: [
-                ...document.querySelectorAll("#locationTargets input:checked"),
-              ].map((input) => input.value),
-            }
-          : {}),
+  const form = document.querySelector("#locationForm");
+  const locationId =
+    saved?.id ||
+    "loc-" +
+      [...crypto.getRandomValues(new Uint8Array(16))]
+        .map((v) => v.toString(16).padStart(2, "0"))
+        .join("");
+  const status = form.querySelector("#locationError");
+  const link = form.querySelector("#locationMenuLink");
+  link.dataset.location = locationId;
+  let timer,
+    lastSaved,
+    version = 0;
+  const snapshot = () => {
+    return {
+      id: locationId,
+      name: form.querySelector("#locationName").value,
+      kind: form.querySelector("#locationKind").value,
+      color: form.querySelector("#locationColor").value,
+      linked_cash: form.querySelector("#linkedCash").value,
+      ...(form.querySelector("#locationKind").value === "cash"
+        ? {
+            guest_menu: form.querySelector("#locationGuestMenu").checked
+              ? {
+                  title: form.querySelector("#locationMenuTitle").value,
+                  prices: Object.fromEntries(
+                    [
+                      ...form.querySelectorAll("[data-menu-product]:checked"),
+                    ].map((field) => [
+                      field.dataset.menuProduct,
+                      Math.round(
+                        field
+                          .closest(".location-menu-item")
+                          .querySelector("[type=number]").valueAsNumber * 100,
+                      ),
+                    ]),
+                  ),
+                }
+              : null,
+            guest_name_required:
+              form.querySelector("#guestNameRequired").checked,
+            targets: [
+              ...form.querySelectorAll("#locationTargets input:checked"),
+            ].map((input) => input.value),
+          }
+        : {}),
+    };
+  };
+  const save = () => {
+    clearTimeout(timer);
+    const fields = [...form.querySelectorAll("input")].filter(
+      (field) => !field.closest("[hidden]"),
+    );
+    const values = snapshot();
+    if (!values.name.trim() || fields.some((field) => !field.checkValidity()))
+      return;
+    const json = JSON.stringify(values);
+    if (json === lastSaved) return;
+    lastSaved = json;
+    const current = ++version;
+    status.textContent = "Зберігаємо…";
+    locationSaveQueue = locationSaveQueue
+      .catch(() => {})
+      .then(async () => {
+        if (current !== version) return;
+        try {
+          await post("location/save", values);
+          if (current !== version) return;
+          status.textContent = "Збережено";
+          link.hidden = !(locationId === "cash" || values.guest_menu);
+          if (!saved && form.isConnected)
+            history.replaceState(
+              { ...history.state, cafeLocationEditor: locationId },
+              "",
+              location.href,
+            );
+        } catch (error) {
+          if (current === version) {
+            lastSaved = null;
+            status.textContent = error.message;
+          }
+        }
       });
-      toast("Локацію збережено");
-      history.back();
-    } catch (e) {
-      document.querySelector("#locationError").textContent = e.message;
-      b.disabled = false;
-    }
+  };
+  update();
+  lastSaved = saved ? JSON.stringify(snapshot()) : null;
+  form.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(save, 350);
+  };
+  form.onchange = () => {
+    update();
+    save();
+  };
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    save();
   };
 }
+let locationSaveQueue = Promise.resolve();
 async function deleteLocation(id, button) {
   if (!confirm("Видалити цю локацію? Історія замовлень і фінанси залишаться."))
     return;
   button.disabled = true;
   try {
+    await locationSaveQueue.catch(() => {});
     await post("location/delete", { id });
     cashLocationDrafts.delete(id);
     locationsPage();
@@ -420,7 +465,6 @@ function captureLocationDraft() {
   cashLocationDrafts.set(activeLocation, {
     cart: JSON.parse(JSON.stringify(cart)),
     gift: giftOrder,
-    numberGuest,
     paidCheckout,
     dispatchedCheckout,
     draft,
@@ -439,7 +483,6 @@ cash = function () {
   if (changing) {
     cart = saved?.cart || [];
     giftOrder = saved?.gift || false;
-    numberGuest = saved?.numberGuest || false;
     paidCheckout = saved?.paidCheckout || null;
     dispatchedCheckout = saved?.dispatchedCheckout || null;
     draft =
@@ -487,7 +530,8 @@ async function shareLocationGuestMenu(button) {
   }
   const online = !!window.CafeCloud;
   const url = new URL(online ? "/" : "/guest", location.origin);
-  url.searchParams.set("cash", button.dataset.location);
+  if (button.dataset.location !== "cash")
+    url.searchParams.set("cash", button.dataset.location);
   host.hidden = false;
   host.innerHTML =
     '<input type="url" readonly aria-label="Посилання на меню"><button type="button">Поділитися</button><div class="location-menu-qr"></div>';
