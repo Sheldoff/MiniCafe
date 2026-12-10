@@ -20,12 +20,11 @@ function liveChart(rows) {
   const timeStep =
     (duration <= 8 ? 2 : Math.max(5, Math.ceil(duration / 20) * 5)) *
     chartMinute;
-  const first = Math.floor(from / timeStep) * timeStep;
-  const last = Math.max(first + timeStep, Math.ceil(to / timeStep) * timeStep);
+  const span = to - from;
   const highest = rows.reduce((max, row) => Math.max(max, row.qty), 0);
   const countStep = highest <= 8 ? 2 : Math.max(5, Math.ceil(highest / 20) * 5);
   const max = Math.max(countStep, Math.ceil(highest / countStep) * countStep);
-  const xFor = (at) => (100 * (at - first)) / (last - first);
+  const xFor = (at) => (span ? (100 * (at - from)) / span : 50);
   const yFor = (qty) => 100 * (1 - qty / max);
   const points = rows.map((row) => ({
     x: xFor(Date.parse(row.time)),
@@ -34,8 +33,7 @@ function liveChart(rows) {
   const curve = points
     .map((point, i) => {
       if (!i) {
-        if (points.length === 1)
-          return `M${Math.max(0, point.x - 1)} ${point.y}H${Math.min(100, point.x + 1)}`;
+        if (points.length === 1) return `M0 ${point.y}H100`;
         return `M${point.x} ${point.y}`;
       }
       const prev = points[i - 1],
@@ -43,10 +41,18 @@ function liveChart(rows) {
       return `C${middle} ${prev.y} ${middle} ${point.y} ${point.x} ${point.y}`;
     })
     .join(" ");
-  const timeTicks = Array.from(
-    { length: (last - first) / timeStep + 1 },
-    (_, i) => first + i * timeStep,
-  );
+  const timeTicks = [from];
+  if (span) {
+    for (
+      let at = Math.ceil(from / timeStep) * timeStep;
+      at < to;
+      at += timeStep
+    ) {
+      const x = xFor(at);
+      if (x >= 12 && x <= 88) timeTicks.push(at);
+    }
+    timeTicks.push(to);
+  }
   const countTicks = Array.from(
     { length: max / countStep + 1 },
     (_, i) => i * countStep,

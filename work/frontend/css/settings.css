@@ -167,23 +167,3 @@
 #appDrawer .drawer-links button[data-nav-color] {
   border: 2px solid var(--nav-color) !important;
 }
-
-.location-guest-menu {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-.location-menu-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(75px, 110px);
-  align-items: center;
-  gap: 8px;
-}
-.location-menu-qr {
-  width: min(100%, 220px);
-  background: white;
-}
-.location-menu-qr :is(img, svg) {
-  display: block;
-  width: 100%;
-}

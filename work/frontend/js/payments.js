@@ -154,16 +154,71 @@ function initializeFields(root = document) {
   decorateMoneyFields(root);
 }
 
+function selectCashSuggestion(panel, index) {
+  const options = [...panel.querySelectorAll('[role="option"]')];
+  options.forEach((option, i) =>
+    option.setAttribute("aria-selected", String(i === index)),
+  );
+  const option = options[index];
+  document
+    .querySelector("#received")
+    .setAttribute("aria-activedescendant", option.id);
+  const left = option.offsetLeft;
+  const right = left + option.offsetWidth;
+  if (left < panel.scrollLeft) panel.scrollLeft = left;
+  if (right > panel.scrollLeft + panel.clientWidth)
+    panel.scrollLeft = right - panel.clientWidth;
+}
+
 function showCashSuggestions() {
   const panel = document.querySelector("#cashSuggestions");
   if (panel?.hidden && !paidCheckout && !giftOrder) {
     panel.hidden = false;
+    document.querySelector("#received").setAttribute("aria-expanded", "true");
+    selectCashSuggestion(panel, 0);
   }
 }
 
 function hideCashSuggestions() {
   const panel = document.querySelector("#cashSuggestions");
-  if (panel) panel.hidden = true;
+  if (!panel) return;
+  panel.hidden = true;
+  const field = document.querySelector("#received");
+  field.setAttribute("aria-expanded", "false");
+  field.removeAttribute("aria-activedescendant");
+}
+
+function cashSuggestionKey(event) {
+  const panel = document.querySelector("#cashSuggestions");
+  if (
+    !panel ||
+    panel.hidden ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.isComposing
+  )
+    return;
+  const options = [...panel.querySelectorAll('[role="option"]')];
+  const index = options.findIndex(
+    (option) => option.getAttribute("aria-selected") === "true",
+  );
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
+    event.key
+  ];
+  if (step) {
+    event.preventDefault();
+    selectCashSuggestion(
+      panel,
+      (index + step + options.length) % options.length,
+    );
+  } else if (event.key === "Enter" && index >= 0) {
+    event.preventDefault();
+    chooseCashSuggestion(Number(options[index].textContent));
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    hideCashSuggestions();
+  }
 }
 
 function closeCashSuggestions(event) {

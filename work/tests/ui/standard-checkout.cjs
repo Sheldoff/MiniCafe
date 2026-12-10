@@ -31,6 +31,23 @@ const { chromium, webkit, base, key, chromeOptions } = require("./helpers.cjs");
         await page.locator("#cashSuggestions button").allTextContents(),
         ["20", "50", "100", "200", "500", "1000"],
       );
+      const field = page.locator("#received");
+      const selected = page.locator('#cashSuggestions [aria-selected="true"]');
+      assert.equal(await selected.innerText(), "20");
+      for (const [key, label] of [
+        ["ArrowRight", "50"],
+        ["ArrowDown", "100"],
+        ["ArrowLeft", "50"],
+        ["ArrowUp", "20"],
+        ["ArrowLeft", "1000"],
+      ]) {
+        await field.press(key);
+        assert.equal(await selected.innerText(), label);
+      }
+      await field.press("Enter");
+      assert.equal(await field.inputValue(), "1000.00");
+      assert.equal(await field.getAttribute("aria-expanded"), "false");
+      await field.click();
       await page.locator("#cashSuggestions button").last().click();
       assert.equal(await page.locator("#received").inputValue(), "1000.00");
     } finally {

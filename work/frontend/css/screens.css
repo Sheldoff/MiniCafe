@@ -1465,7 +1465,8 @@ textarea {
   flex: none;
   padding-inline: 7px;
 }
-#visitorSuggestions button.selected {
+#visitorSuggestions button.selected,
+#cashSuggestions button[aria-selected="true"] {
   background: var(--accent);
   color: var(--on-accent);
 }
