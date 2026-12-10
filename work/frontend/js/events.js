@@ -223,12 +223,11 @@ fieldObserver.observe(document.body, { childList: true, subtree: true });
 document.addEventListener(
   "keydown",
   (e) => {
-    if (e.target.id === "guest") {
-      visitorSuggestionKey(e);
-      if (e.defaultPrevented) {
-        e.stopImmediatePropagation();
-        return;
-      }
+    if (e.target.id === "guest") visitorSuggestionKey(e);
+    if (e.target.id === "received") cashSuggestionKey(e);
+    if (e.defaultPrevented) {
+      e.stopImmediatePropagation();
+      return;
     }
     if (
       e.key === "Enter" &&
