@@ -1,5 +1,4 @@
-import { locationById } from "./locations.js";
-import { stockForCash } from "./cash-stock.js";
+import { cashIds, stockForCash } from "./cash-stock.js";
 import { monoEnabled, createPayment } from "./mono-payments.js";
 import {
   identity,
@@ -59,13 +58,12 @@ export function validateGuestName(value) {
     fail("Вкажіть ім’я та прізвище");
   return name;
 }
-export function publicProducts(rows, cash = "cash", prices = null) {
+export function publicProducts(rows, cash = "cash") {
   return rows
     .map((r) => JSON.parse(r.data))
     .filter(
       (p) =>
         p.active &&
-        (!prices || Object.hasOwn(prices, p.id)) &&
         !p.unavailable_at?.includes(cash) &&
         (!(p.stock_by_cash || p.stock_overrides?.[cash] !== undefined) ||
           stockForCash(p, cash) > 0),
@@ -81,7 +79,7 @@ export function publicProducts(rows, cash = "cash", prices = null) {
           "?v=" +
           encodeURIComponent(p.image_version)
         : "",
-      price: prices?.[p.id] ?? p.price,
+      price: p.price,
       available: available(p, cash),
       limit:
         stockForCash(p, cash) != null &&
@@ -133,12 +131,25 @@ export async function codeForOrder(db, code, request) {
     fail("Код прострочений, уже використаний або не знайдений");
   return { digest, row };
 }
-function guestLocation(metadata, id) {
-  const location = locationById(metadata.locations || [], id || "cash");
-  if ((!id || id === "cash") && !location?.guest_menu) return null;
-  if (location?.kind !== "cash" || !location.guest_menu)
-    fail("Гостьове меню цієї каси недоступне");
-  return location;
+function sharedCatalog(rows, locations) {
+  const atCash = new Map(
+    cashIds(locations).map((id) => [id, publicProducts(rows, id)]),
+  );
+  const combined = new Map();
+  for (const products of atCash.values())
+    for (const product of products) {
+      const existing = combined.get(product.id);
+      if (
+        !existing ||
+        (product.available &&
+          (!existing.available || product.limit > existing.limit))
+      )
+        combined.set(product.id, product);
+    }
+  return {
+    atCash,
+    products: [...combined.values()].sort((a, b) => a.id - b.id),
+  };
 }
 export async function guestOrders(request, env) {
   const url = new URL(request.url),
@@ -209,23 +220,14 @@ export async function guestOrders(request, env) {
       "SELECT data FROM metadata WHERE id=1",
     ).first();
     const metadata = JSON.parse(meta.data);
-    const location = guestLocation(metadata, url.searchParams.get("cash"));
-    const paymentEnabled =
-      (!location || location.id === "cash") &&
-      metadata.online_payment_enabled !== false;
     return json(
       {
         published: enabled,
         accepting: enabled,
-        online_payment: monoEnabled(env) && paymentEnabled,
-        menu_title: location?.guest_menu.title || "",
-        menu_color: location?.color,
+        online_payment:
+          monoEnabled(env) && metadata.online_payment_enabled !== false,
         products: enabled
-          ? publicProducts(
-              result[1].results,
-              location?.id,
-              location?.guest_menu.prices,
-            )
+          ? sharedCatalog(result[1].results, metadata.locations).products
           : [],
       },
       200,
@@ -294,7 +296,7 @@ export async function guestOrders(request, env) {
     const products = publicProducts(
       (await env.DB.prepare("SELECT data FROM products ORDER BY id").all())
         .results,
-      saved.cash,
+      user.location || input.cash || "cash",
     );
     const items = validateSelection(saved.items, products);
     for (const item of items) {
@@ -319,28 +321,36 @@ export async function guestOrders(request, env) {
     "SELECT data FROM metadata WHERE id=1",
   ).first();
   const metadata = JSON.parse(meta.data);
-  const location = guestLocation(metadata, input.cash);
-  const products = publicProducts(
+  const { products, atCash } = sharedCatalog(
     (await env.DB.prepare("SELECT data FROM products ORDER BY id").all())
       .results,
-    location?.id,
-    location?.guest_menu.prices,
+    metadata.locations,
   );
   const guest = input?.guest == null ? "" : validateGuestName(input.guest);
   const items = validateSelection(input?.items, products),
     now = timestamp();
+  const cash = [...atCash].find(([, catalog]) =>
+    items.every((item) =>
+      catalog.some(
+        (product) =>
+          product.id === item.id &&
+          product.available &&
+          product.limit >= item.qty,
+      ),
+    ),
+  )?.[0];
+  if (!cash)
+    fail("Усі позиції мають бути в наявності на одній касі. Змініть кошик.");
   if (input.mode !== undefined && !["code", "pay"].includes(input.mode))
     fail("Некоректний спосіб оформлення");
-  const paymentEnabled =
-    (!location || location.id === "cash") &&
-    metadata.online_payment_enabled !== false;
+  const paymentEnabled = metadata.online_payment_enabled !== false;
   if (input.mode === "pay" && (!paymentEnabled || !monoEnabled(env)))
     return json(
       { error: "Онлайн-оплату вимкнено. Створіть код для каси." },
       403,
     );
   if (input.mode !== "code" && paymentEnabled && monoEnabled(env))
-    return createPayment(env, input, guest, items);
+    return createPayment(env, input, guest, items, cash);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM guest_codes WHERE expires<=?").bind(now),
     env.DB.prepare("DELETE FROM rate_limits WHERE expires<=?").bind(now),
@@ -362,10 +372,7 @@ export async function guestOrders(request, env) {
         JSON.stringify({
           code,
           guest,
-          ...(location ? { cash: location.id } : {}),
-          items: items.map(({ id, qty, price }) =>
-            location ? { id, qty, price } : { id, qty },
-          ),
+          items: items.map(({ id, qty }) => ({ id, qty })),
         }),
         now + 1800,
       )

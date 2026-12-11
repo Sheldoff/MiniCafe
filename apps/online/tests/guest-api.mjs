@@ -138,27 +138,43 @@ try {
     },
     "1",
   );
-  const scoped = await call("public/menu?cash=" + cash);
-  assert.equal(scoped.menu_title, "2 поверх");
-  assert.deepEqual(
-    scoped.products.map(({ id, price }) => [id, price]),
-    [[p.id, 4200]],
-  );
-  const scopedCode = await call("public/code", {
+  const shared = await call("public/menu");
+  assert.deepEqual(await call("public/menu?cash=" + cash), shared);
+  assert.equal(shared.products.find(({ id }) => id === p.id).price, p.price);
+  const sharedCode = await call("public/code", {
     cash,
     mode: "code",
     items: [{ id: p.id, qty: 1 }],
   });
-  await call("guest-code", { code: scopedCode.code }, "1", 400);
+  assert.equal(sharedCode.total, p.price);
   assert.equal(
-    (await call("guest-code", { code: scopedCode.code, cash }, "1")).items[0]
-      .price,
-    4200,
-  );
-  assert.equal(
-    (await call("public/menu")).products.find(({ id }) => id === p.id).price,
+    (await call("guest-code", { code: sharedCode.code }, "1")).items[0].price,
     p.price,
   );
+  assert.equal(
+    (await call("guest-code", { code: sharedCode.code, cash }, "1")).items[0]
+      .price,
+    p.price,
+  );
+  const onlyOther = {
+    ...p,
+    active: true,
+    stock: 2,
+    stock_estimated: false,
+    stock_by_cash: { cash: 0, [cash]: 2 },
+  };
+  await call("product", onlyOther, "1");
+  const combined = await call("public/menu");
+  assert.equal(combined.products.find(({ id }) => id === p.id).limit, 2);
+  const routed = await call("public/code", {
+    mode: "code",
+    items: [{ id: p.id, qty: 2 }],
+  });
+  assert.equal(
+    (await call("guest-code", { code: routed.code, cash }, "1")).total,
+    p.price * 2,
+  );
+  await call("guest-code", { code: routed.code }, "1", 400);
   await call("public-settings", { enabled: false }, "1");
   assert.equal((await call("public/menu")).products.length, 0);
   await call("public/code", { items: [{ id: p.id, qty: 1 }] }, undefined, 403);

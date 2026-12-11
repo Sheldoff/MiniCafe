@@ -336,7 +336,6 @@ function locationsPage(id = "", fromHistory = false) {
       linked_cash: form.querySelector("#linkedCash").value,
       ...(form.querySelector("#locationKind").value === "cash"
         ? {
-            ...(saved?.guest_menu ? { guest_menu: saved.guest_menu } : {}),
             guest_name_required:
               form.querySelector("#guestNameRequired").checked,
             targets: [
