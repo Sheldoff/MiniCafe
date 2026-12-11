@@ -1127,21 +1127,6 @@ public final class CafeStore {
       String prefix=input.optString("guest_prefix","Гість №");
       if(prefix.length()>40 || prefix.matches(".*[\\p{Cntrl}].*"))throw new IllegalArgumentException("Перевірте префікс гостя");
       row.put("guest_prefix",prefix);
-      if (!input.isNull("guest_menu")) {
-        JSONObject menu = input.getJSONObject("guest_menu");
-        String title = menu.getString("title").trim();
-        JSONObject prices = menu.getJSONObject("prices");
-        if (title.length() > 40 || prices.length() > 1000)
-          throw new IllegalArgumentException("Перевірте назву й ціни гостьового меню");
-        for (Iterator<String> keys = prices.keys(); keys.hasNext(); ) {
-          String product = keys.next();
-          if (!product.matches("[1-9][0-9]{0,9}"))
-            throw new IllegalArgumentException("Некоректна позиція меню");
-          exactNumber(prices, product, 0, 100000000);
-        }
-        row.put("guest_menu", new JSONObject().put("title", title).put("prices", new JSONObject(prices.toString())));
-      }
-
       if (input.has("targets")) {
         JSONArray targets = input.getJSONArray("targets");
         if (targets.length() == 0 || targets.length() > 50)
@@ -1322,32 +1307,32 @@ public final class CafeStore {
   }
 
   /** Public projection never includes history, staff keys or guest identities. */
-  private JSONObject guestMenuLocation(String cash) throws Exception {
-    JSONObject location = location(data.optJSONArray("locations"), cash);
-    if (!"cash".equals(location.getString("kind")) || location.optJSONObject("guest_menu") == null)
-      throw new IllegalArgumentException("Гостьове меню цієї каси недоступне");
-    return location;
-  }
-
   public synchronized JSONObject publicMenu() throws Exception {
-    return publicMenu("");
+    boolean enabled = data.optBoolean("public_menu_enabled", false);
+    Map<Integer, JSONObject> combined = new TreeMap<>();
+    if (enabled) {
+      for (String cash : cashIds(data.optJSONArray("locations"))) {
+        JSONArray products = guestProducts(cash);
+        for (int i = 0; i < products.length(); i++) {
+          JSONObject item = products.getJSONObject(i);
+          int id = item.getInt("id");
+          JSONObject current = combined.get(id);
+          if (current == null || (item.getBoolean("available")
+              && (!current.getBoolean("available") || item.getInt("limit") > current.getInt("limit"))))
+            combined.put(id, item);
+        }
+      }
+    }
+    return new JSONObject().put("online_payment", false).put("accepting", enabled)
+        .put("published", enabled).put("products", new JSONArray(combined.values()));
   }
 
-  public synchronized JSONObject publicMenu(String requestedCash) throws Exception {
-    JSONObject menuLocation = requestedCash.isEmpty()
-        ? location(data.optJSONArray("locations"), "cash")
-        : guestMenuLocation(requestedCash);
-    JSONObject menu = menuLocation == null ? null : menuLocation.optJSONObject("guest_menu");
-    JSONObject prices = menu == null ? null : menu.getJSONObject("prices");
-    String cash = requestedCash.isEmpty() ? "cash" : requestedCash;
-    boolean enabled = data.optBoolean("public_menu_enabled", false);
+  private JSONArray guestProducts(String cash) throws Exception {
     JSONArray rows = new JSONArray(), ps = data.getJSONArray("products");
-    if (enabled)
-      for (int i = 0; i < ps.length(); i++) {
+    for (int i = 0; i < ps.length(); i++) {
         JSONObject p = ps.getJSONObject(i);
         boolean localStock = p.has("stock_by_cash") ||
             (p.optJSONObject("stock_overrides") != null && p.getJSONObject("stock_overrides").has(cash));
-        if (prices != null && !prices.has(p.getString("id"))) continue;
         JSONArray unavailable = p.optJSONArray("unavailable_at");
         boolean hidden = false;
         if (unavailable != null)
@@ -1374,17 +1359,24 @@ public final class CafeStore {
                             + "?v="
                             + p.getString("image_version")
                         : "")
-                .put("price", prices == null ? p.getLong("price") : prices.getLong(p.getString("id")))
+                .put("price", p.getLong("price"))
                 .put("available", !p.optBoolean("sold_out") && limit > 0)
                 .put("limit", limit));
       }
-    return new JSONObject()
-        .put("menu_title", menu == null ? "" : menu.getString("title"))
-        .put("menu_color", menuLocation == null ? "" : menuLocation.optString("color"))
-        .put("online_payment", false)
-        .put("accepting", enabled)
-        .put("published", enabled)
-        .put("products", rows);
+    return rows;
+  }
+
+  private static boolean cashCanFillGuestOrder(JSONArray catalog, JSONArray items) throws Exception {
+    Map<Integer, JSONObject> byId = new HashMap<>();
+    for (int i = 0; i < catalog.length(); i++)
+      byId.put(catalog.getJSONObject(i).getInt("id"), catalog.getJSONObject(i));
+    for (int i = 0; i < items.length(); i++) {
+      JSONObject item = items.getJSONObject(i);
+      JSONObject product = byId.get(item.getInt("id"));
+      if (product == null || !product.getBoolean("available") || product.getInt("limit") < item.getInt("qty"))
+        return false;
+    }
+    return true;
   }
 
   private static JSONArray liveGuestCodes(JSONObject source) throws Exception {
@@ -1406,9 +1398,8 @@ public final class CafeStore {
     for (String name : names)
       if (input.has("guest") && !name.matches(".*\\p{L}.*"))
         throw new IllegalArgumentException("Вкажіть ім’я та прізвище");
-    String cash = input.optString("cash", "");
     JSONArray inputRows = input.getJSONArray("items"),
-        products = publicMenu(cash).getJSONArray("products");
+        products = publicMenu().getJSONArray("products");
     if (inputRows.length() < 1 || inputRows.length() > 100)
       throw new IllegalArgumentException("Оберіть від 1 до 100 позицій");
     Map<Integer, Integer> quantities = new LinkedHashMap<>();
@@ -1427,11 +1418,17 @@ public final class CafeStore {
         throw new IllegalArgumentException(
             "Позиція закінчилась або кількість змінилася. Оновіть меню.");
       JSONObject item = new JSONObject().put("id", entry.getKey()).put("qty", qty);
-      if (!cash.isEmpty() || location(data.optJSONArray("locations"), "cash").optJSONObject("guest_menu") != null)
-        item.put("price", p.getLong("price"));
       items.put(item);
       total += p.getLong("price") * qty;
     }
+    boolean canFill = false;
+    for (String cashier : cashIds(data.optJSONArray("locations")))
+      if (cashCanFillGuestOrder(guestProducts(cashier), items)) {
+        canFill = true;
+        break;
+      }
+    if (!canFill)
+      throw new IllegalArgumentException("Усі позиції мають бути в наявності на одній касі. Змініть кошик.");
     JSONObject work = new JSONObject(data.toString());
     JSONArray codes = liveGuestCodes(work);
     Set<String> used = new HashSet<>();
@@ -1451,7 +1448,6 @@ public final class CafeStore {
         new JSONObject()
             .put("code", code)
             .put("guest", guest)
-            .put("cash", cash)
             .put("items", items)
             .put("expires", System.currentTimeMillis() + 1800000L));
     work.put("guest_codes", codes);

@@ -530,12 +530,6 @@ header .brand {
   margin-top: 16px;
 }
 
-#guestMenuLabel {
-  font-size: 12px;
-  font-weight: 650;
-  color: inherit;
-  overflow-wrap: anywhere;
-}
 .brand {
   min-width: 0;
 }
