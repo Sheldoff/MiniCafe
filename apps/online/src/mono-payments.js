@@ -13,11 +13,13 @@ export const monoEnabled = (env) =>
   !!(env.MONO_TOKEN && env.MONO_JAR_ID && env.MONO_JAR_URL);
 const validToken = (value) =>
   typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-export async function createPayment(env, input, guest, items) {
+export async function createPayment(env, input, guest, items, cash = "cash") {
   if (!validToken(input.payment_request))
     fail("Оновіть сторінку та повторіть оформлення");
   const id = await hash(input.payment_request);
-  const data = JSON.stringify({ guest, items });
+  const selection = JSON.stringify({ guest, items });
+  const data =
+    cash === "cash" ? selection : JSON.stringify({ guest, items, cash });
   const total = items.reduce((s, p) => s + p.qty * p.price, 0);
   if (!Number.isSafeInteger(total) || total <= 0)
     fail("Некоректна сума оплати");
@@ -29,7 +31,7 @@ export async function createPayment(env, input, guest, items) {
     JSON.stringify({
       guest: JSON.parse(old.data).guest,
       items: JSON.parse(old.data).items,
-    }) !== data
+    }) !== selection
   )
     fail("Цей запит уже використано. Почніть нове замовлення.");
   if (!old) {
@@ -56,7 +58,7 @@ export async function createPayment(env, input, guest, items) {
     JSON.stringify({
       guest: JSON.parse(row.data).guest,
       items: JSON.parse(row.data).items,
-    }) !== data
+    }) !== selection
   )
     fail("Запит уже використано");
   return json({
@@ -101,6 +103,7 @@ export async function fulfillPayment(env, row) {
         {
           request: "mono-" + row.id,
           guest: data.guest,
+          location_id: data.cash || "cash",
           number_guest: false,
           items: data.items.map((p) => ({
             id: p.id,

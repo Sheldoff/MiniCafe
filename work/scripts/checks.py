@@ -86,7 +86,6 @@ def main():
         for p in [
             WORK / "android/test-libs/android-json.jar",
             WORK / "android/libs/nanohttpd.jar",
-            WORK / "android/libs/zxing-core.jar",
         ]
     )
     run(

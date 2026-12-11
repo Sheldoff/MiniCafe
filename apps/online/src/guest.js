@@ -15,14 +15,9 @@ const money = (n) =>
   new Intl.NumberFormat("uk-UA", { style: "currency", currency: "UAH" }).format(
     n / 100,
   );
-const cashMenu = new URLSearchParams(location.search).get("cash") || "";
-const menuEndpoint =
-  "/api/public/menu" +
-  (cashMenu ? "?cash=" + encodeURIComponent(cashMenu) : "");
-const orderStorageKey =
-  "minicafe-guest-order" + (cashMenu ? ":" + cashMenu : "");
-const paymentStorageKey =
-  "minicafe-pending-payment" + (cashMenu ? ":" + cashMenu : "");
+const menuEndpoint = "/api/public/menu";
+const orderStorageKey = "minicafe-guest-order";
+const paymentStorageKey = "minicafe-pending-payment";
 const wholeMoney = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 0 });
 const cartMoney = (n) => wholeMoney.format(n / 100) + " грн";
 const lockedMessage =
@@ -43,10 +38,20 @@ let products = [],
   submitting = false;
 let lastCode = null;
 try {
-  const saved = JSON.parse(sessionStorage.getItem(orderStorageKey));
+  const oldCash = new URLSearchParams(location.search).get("cash");
+  const previousKey = oldCash ? orderStorageKey + ":" + oldCash : null;
+  const saved = JSON.parse(
+    sessionStorage.getItem(orderStorageKey) ||
+      (previousKey && sessionStorage.getItem(previousKey)),
+  );
+
   if (saved?.result?.code && Number.isFinite(saved.until) && saved.selection) {
     lastCode = saved;
     selection = saved.selection;
+    if (previousKey) {
+      sessionStorage.setItem(orderStorageKey, JSON.stringify(saved));
+      sessionStorage.removeItem(previousKey);
+    }
   }
 } catch {}
 function saveCode(value) {
@@ -524,7 +529,6 @@ async function submitGuestOrder(mode) {
         ...JSON.parse(payload),
         ...(mode === "pay" ? { payment_request: paymentRequest.token } : {}),
         mode,
-        ...(cashMenu ? { cash: cashMenu } : {}),
       }),
     });
     const j = await r.json();
@@ -558,21 +562,7 @@ async function submitGuestOrder(mode) {
     const j = await r.json();
     if (!r.ok) throw Error(j.error);
     products = j.products;
-    $("#guestMenuLabel").textContent = j.menu_title || "";
-    $("#guestMenuLabel").hidden = !j.menu_title;
-    if (/^#[0-9a-f]{6}$/i.test(j.menu_color || "")) {
-      const rgb = [1, 3, 5]
-        .map((i) => parseInt(j.menu_color.slice(i, i + 2), 16) / 255)
-        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-      const light = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-      document.documentElement.style.setProperty("--header", j.menu_color);
-      document.documentElement.style.setProperty(
-        "--header-text",
-        light > 0.179 ? "#000" : "#fff",
-      );
-      $('meta[name="theme-color"]').content = j.menu_color;
-    }
-    guestPaymentEnabled = !cashMenu && !!j.online_payment;
+    guestPaymentEnabled = !!j.online_payment;
     if (!j.accepting || !products.length) {
       $("#guestStatus").textContent = j.accepting
         ? "Меню формується"
@@ -596,7 +586,7 @@ setInterval(async () => {
     if (!r.ok) return;
     const menu = await r.json();
     const wasEnabled = guestPaymentEnabled;
-    guestPaymentEnabled = !cashMenu && !!menu.online_payment;
+    guestPaymentEnabled = !!menu.online_payment;
     if (
       $("#guestDialog").open &&
       $("#guestDialogTitle").textContent === "Кошик"
