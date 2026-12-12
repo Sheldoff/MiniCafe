@@ -13,6 +13,8 @@ public final class CafeHttpServer extends NanoHTTPD {
   }
 
   private final CafeStore store;
+  private final java.util.concurrent.Semaphore stateWaiters =
+      new java.util.concurrent.Semaphore(16);
   private final String key, html, htmlETag;
   private final byte[] pdfFont;
   private final AccessControl access;
@@ -128,6 +130,21 @@ public final class CafeHttpServer extends NanoHTTPD {
         if (path.equals("/api/ping"))
           return json(Response.Status.OK, new JSONObject().put("ok", true).put("app", "minicafe"));
         if (path.equals("/api/state")) {
+          if ("1".equals(s.getParms().get("wait"))) {
+            if (!stateWaiters.tryAcquire())
+              return json(Response.Status.SERVICE_UNAVAILABLE, new JSONObject());
+            try {
+              boolean changed = store.awaitStateChange(s.getHeaders().get("if-none-match"));
+              if (access.role(auth) == null)
+                return json(Response.Status.FORBIDDEN, new JSONObject());
+              if (changed) return json(Response.Status.OK, new JSONObject());
+              Response idle = newFixedLengthResponse(Response.Status.NO_CONTENT, "text/plain", "");
+              idle.addHeader("Cache-Control", "no-store");
+              return idle;
+            } finally {
+              stateWaiters.release();
+            }
+          }
           synchronized (store) {
             String etag = store.version();
             if (etag.equals(s.getHeaders().get("if-none-match"))) {
@@ -140,6 +157,7 @@ public final class CafeHttpServer extends NanoHTTPD {
             }
             Response r = json(Response.Status.OK, access.state(store.state(), role));
             r.addHeader("ETag", etag);
+            r.addHeader("X-Cafe-State-Wait", "1");
             r.addHeader("Vary", "X-Cafe-Key, Accept-Encoding");
             return r;
           }

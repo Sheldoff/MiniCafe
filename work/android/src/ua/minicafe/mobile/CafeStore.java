@@ -261,6 +261,19 @@ public final class CafeStore {
       if (bak.exists()) bak.renameTo(file);
       throw new IOException("Не вдалося записати дані. Перевірте пам’ять телефона.");
     }
+    synchronized (this) {
+      notifyAll();
+    }
+  }
+
+  public synchronized boolean awaitStateChange(String etag) throws InterruptedException {
+    long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(8);
+    while (version().equals(etag)) {
+      long remaining = deadline - System.nanoTime();
+      if (remaining <= 0) return false;
+      java.util.concurrent.TimeUnit.NANOSECONDS.timedWait(this, remaining);
+    }
+    return true;
   }
 
   private static void backfillSessionNumbers(JSONObject source) throws Exception {

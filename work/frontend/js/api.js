@@ -1,6 +1,8 @@
 let stateETag = "",
   pollFailures = 0,
-  pollTimer = null;
+  pollTimer = null,
+  stateWaitSupported = false,
+  stateWait = null;
 async function post(path, d) {
   if (data.access_location) d = { ...d, location_id: data.access_location };
   let r = await fetch("/api/" + path, {
@@ -83,7 +85,7 @@ async function fetchState() {
     document
       .querySelector("#connection")
       .classList.remove("connection-pending");
-    document.querySelector("#connection").textContent = "● Потрібен ключ";
+    document.querySelector("#connectionText").textContent = "Потрібен ключ";
     connectionNotice(
       "Посилання без ключа доступу",
       "Ви відкрили лише адресу тунелю. На головному телефоні в МініКафе відкрийте «Інтернет-доступ через Termux», перевірте адресу й натисніть «Скопіювати інтернет-посилання». Відкрийте повне посилання з ?key=… або відскануйте створений QR.",
@@ -156,7 +158,7 @@ async function fetchState() {
       clearTimeout(startupNoticeTimer);
       pollFailures = 0;
       setNoticeVisible(false);
-      document.querySelector("#connection").textContent = "● Підключено";
+      document.querySelector("#connectionText").textContent = "Підключено";
       document
         .querySelector("#connection")
         .classList.remove("status-offline", "connection-pending");
@@ -195,6 +197,7 @@ async function fetchState() {
         !versions || !previous || versions.orders !== previous.orders,
       expensesChanged =
         !versions || !previous || versions.expenses !== previous.expenses;
+    stateWaitSupported = r.headers.get("X-Cafe-State-Wait") === "1";
     stateETag = r.headers.get("ETag") || "";
     pollFailures = 0;
     data = next;
@@ -235,7 +238,7 @@ async function fetchState() {
       }
     }
     setNoticeVisible(false);
-    document.querySelector("#connection").textContent = "● Підключено";
+    document.querySelector("#connectionText").textContent = "Підключено";
     document
       .querySelector("#connection")
       .classList.remove("status-offline", "connection-pending");
@@ -273,7 +276,7 @@ async function fetchState() {
   } catch (e) {
     if (serial !== refreshSerial) return false;
     pollFailures++;
-    document.querySelector("#connection").textContent = "● Немає зв’язку";
+    document.querySelector("#connectionText").textContent = "● Немає зв’язку";
     document
       .querySelector("#connection")
       .classList.remove("connection-pending");
@@ -312,17 +315,59 @@ async function refreshInPlace() {
   }
 }
 
-function scheduleRefresh(immediate = false) {
+async function waitForLocalState(controller) {
+  let timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    let response = await fetch("/api/state?wait=1", {
+      headers: { ...auth, "If-None-Match": stateETag },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (response.status === 200) await response.text();
+    return response.status === 200 || response.status === 204;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function scheduleRefresh(immediate = false, usePolling = false) {
   clearTimeout(pollTimer);
-  if (document.visibilityState === "hidden") return;
-  let delay = immediate
+  stateWait?.abort();
+  stateWait = null;
+  let connection = document.querySelector("#connection");
+  if (document.visibilityState === "hidden") {
+    connection.classList.remove("connection-lan");
+    return;
+  }
+  let live =
+    !immediate &&
+    !usePolling &&
+    !window.CafeCloud &&
+    stateWaitSupported &&
+    stateETag &&
+    !pollFailures &&
+    typeof AbortController === "function";
+  connection.classList.toggle("connection-lan", Boolean(live && location.protocol === "http:"));
+  let delay = immediate || live
     ? 0
     : Math.min(
         window.CafeCloud ? 60000 : 30000,
         (window.CafeCloud ? 15000 : 2000) * 2 ** Math.min(pollFailures, 4),
       );
-  pollTimer = setTimeout(async () => {
+  const timer = setTimeout(async () => {
+    let fallback = false;
+    if (live) {
+      let controller = new AbortController();
+      stateWait = controller;
+      fallback = !(await waitForLocalState(controller));
+      if (stateWait !== controller) return;
+      if (fallback) connection.classList.remove("connection-lan");
+      stateWait = null;
+    }
     if (!refreshing) await refresh();
-    scheduleRefresh();
+    if (pollTimer === timer) scheduleRefresh(false, fallback);
   }, delay);
+  pollTimer = timer;
 }

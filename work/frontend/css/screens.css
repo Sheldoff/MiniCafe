@@ -1007,6 +1007,17 @@ textarea {
     background-color 0.18s ease,
     border-color 0.18s ease;
 }
+#connection:not(.connection-pending, .status-offline, .connection-lan) #connectionText::before {
+  content: "● ";
+}
+.connection-wifi {
+  display: none;
+}
+#connection.connection-lan:not(.connection-pending, .status-offline) .connection-wifi {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-inline-end: 4px;
+}
 #connection.connection-pending {
   animation: connectionPulse 0.9s ease-in-out infinite;
 }
