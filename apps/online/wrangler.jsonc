@@ -31,6 +31,10 @@
       "migrations_dir": "migrations",
     },
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE_ORDERS", "class_name": "LiveOrders" }],
+  },
+  "migrations": [{ "tag": "live-orders-v1", "new_sqlite_classes": ["LiveOrders"] }],
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": false },
 }
