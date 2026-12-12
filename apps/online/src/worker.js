@@ -1,3 +1,4 @@
+export { LiveOrders } from "./live-orders.js";
 import { locationById, inLocation } from "./locations.js";
 import { paymentRoutes, syncMono } from "./mono-payments.js";
 import {
@@ -26,6 +27,9 @@ import { guestOrders, codeForOrder } from "./guest-orders.js";
 import {
   authRoutes,
   identity,
+  cookie,
+  hash,
+  validOrigin,
   csrfAllowed,
   canRead,
   canWrite,
@@ -153,6 +157,18 @@ async function handle(request, env, ctx) {
   const user = await identity(request, env);
   if (!user)
     return json({ error: "Потрібен вхід працівника через Telegram" }, 401);
+  if (path === "live-orders" && request.method === "GET") {
+    if (!canRead(user.role, "state") || !validOrigin(request))
+      return json({ error: "Недостатньо прав" }, 403);
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
+      return json({ error: "Потрібне з’єднання WebSocket" }, 426);
+    return env.LIVE_ORDERS.getByName("staff").fetch("https://live-orders/connect", {
+      headers: {
+        Upgrade: "websocket",
+        "X-Session-Hash": await hash(cookie(request, "__Host-minicafe_session")),
+      },
+    });
+  }
   if (request.method === "GET" && !canRead(user.role, path))
     return json({ error: "Недостатньо прав" }, 403);
   if (path === "staff") {
@@ -667,6 +683,16 @@ async function handle(request, env, ctx) {
           ]
         : [];
       await commit(env.DB, before, after, images, guards);
+      if (env.LIVE_ORDERS && changed.has("orders"))
+        ctx.waitUntil(
+          Promise.resolve()
+            .then(() =>
+              env.LIVE_ORDERS.getByName("staff").fetch("https://live-orders/notify", {
+                method: "POST",
+              }),
+            )
+            .catch(() => console.warn("Live order notification unavailable")),
+        );
       return json(result);
     } catch (error) {
       if (!String(error).includes("CHECK constraint failed")) throw error;

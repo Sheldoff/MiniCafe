@@ -20,7 +20,7 @@ html = html.replace('content="width=device-width,initial-scale=1"',
 html = html.replace('</style>', palette_styles((HERE / 'src/cloud.css').read_text(encoding='utf-8')) + '</style>', 1)
 html = html.replace('<script>', '<script>window.CafeCloud=__CLOUD_CONTEXT__;</script><script>', 1)
 html += '<script>' + (HERE / 'src/cloud-ui.js').read_text(encoding='utf-8') + '</script>'
-for source in ['staff-ui.js','guest-admin-ui.js']:
+for source in ['staff-ui.js','guest-admin-ui.js','live-orders-ui.js']:
     html += '<script>' + (HERE / 'src' / source).read_text(encoding='utf-8') + '</script>'
 html += '<script>if(view==="server")settingsExtras();</script>'
 (out / 'private').mkdir(exist_ok=True)
