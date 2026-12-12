@@ -1,15 +1,14 @@
 try {
   render();
   window.MiniCafeStarted = true;
-  refresh();
+  scheduleRefresh(true);
 } catch (e) {
   connectionNotice(
     "Не вдалося відкрити інтерфейс",
     "Оновіть браузер і перезавантажте сторінку. Якщо помилка повториться, повідомте версію браузера.",
   );
+  scheduleRefresh();
 }
-
-scheduleRefresh();
 
 window.addEventListener("online", () => scheduleRefresh(true));
 
