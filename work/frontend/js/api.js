@@ -1,6 +1,8 @@
 let stateETag = "",
   pollFailures = 0,
-  pollTimer = null;
+  pollTimer = null,
+  stateWaitSupported = false,
+  stateWait = null;
 async function post(path, d) {
   if (data.access_location) d = { ...d, location_id: data.access_location };
   let r = await fetch("/api/" + path, {
@@ -195,6 +197,7 @@ async function fetchState() {
         !versions || !previous || versions.orders !== previous.orders,
       expensesChanged =
         !versions || !previous || versions.expenses !== previous.expenses;
+    stateWaitSupported = r.headers.get("X-Cafe-State-Wait") === "1";
     stateETag = r.headers.get("ETag") || "";
     pollFailures = 0;
     data = next;
@@ -312,17 +315,53 @@ async function refreshInPlace() {
   }
 }
 
-function scheduleRefresh(immediate = false) {
+async function waitForLocalState(controller) {
+  let timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    let response = await fetch("/api/state?wait=1", {
+      headers: { ...auth, "If-None-Match": stateETag },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (response.status === 200) await response.text();
+    return response.status === 200 || response.status === 204;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function scheduleRefresh(immediate = false, usePolling = false) {
   clearTimeout(pollTimer);
+  stateWait?.abort();
+  stateWait = null;
   if (document.visibilityState === "hidden") return;
-  let delay = immediate
+  let live =
+    !immediate &&
+    !usePolling &&
+    !window.CafeCloud &&
+    stateWaitSupported &&
+    stateETag &&
+    !pollFailures &&
+    typeof AbortController === "function";
+  let delay = immediate || live
     ? 0
     : Math.min(
         window.CafeCloud ? 60000 : 30000,
         (window.CafeCloud ? 15000 : 2000) * 2 ** Math.min(pollFailures, 4),
       );
-  pollTimer = setTimeout(async () => {
+  const timer = setTimeout(async () => {
+    let fallback = false;
+    if (live) {
+      let controller = new AbortController();
+      stateWait = controller;
+      fallback = !(await waitForLocalState(controller));
+      if (stateWait !== controller) return;
+      stateWait = null;
+    }
     if (!refreshing) await refresh();
-    scheduleRefresh();
+    if (pollTimer === timer) scheduleRefresh(false, fallback);
   }, delay);
+  pollTimer = timer;
 }
