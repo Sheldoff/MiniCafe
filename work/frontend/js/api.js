@@ -85,7 +85,7 @@ async function fetchState() {
     document
       .querySelector("#connection")
       .classList.remove("connection-pending");
-    document.querySelector("#connection").textContent = "● Потрібен ключ";
+    document.querySelector("#connectionText").textContent = "Потрібен ключ";
     connectionNotice(
       "Посилання без ключа доступу",
       "Ви відкрили лише адресу тунелю. На головному телефоні в МініКафе відкрийте «Інтернет-доступ через Termux», перевірте адресу й натисніть «Скопіювати інтернет-посилання». Відкрийте повне посилання з ?key=… або відскануйте створений QR.",
@@ -158,7 +158,7 @@ async function fetchState() {
       clearTimeout(startupNoticeTimer);
       pollFailures = 0;
       setNoticeVisible(false);
-      document.querySelector("#connection").textContent = "● Підключено";
+      document.querySelector("#connectionText").textContent = "Підключено";
       document
         .querySelector("#connection")
         .classList.remove("status-offline", "connection-pending");
@@ -238,7 +238,7 @@ async function fetchState() {
       }
     }
     setNoticeVisible(false);
-    document.querySelector("#connection").textContent = "● Підключено";
+    document.querySelector("#connectionText").textContent = "Підключено";
     document
       .querySelector("#connection")
       .classList.remove("status-offline", "connection-pending");
@@ -276,7 +276,7 @@ async function fetchState() {
   } catch (e) {
     if (serial !== refreshSerial) return false;
     pollFailures++;
-    document.querySelector("#connection").textContent = "● Немає зв’язку";
+    document.querySelector("#connectionText").textContent = "● Немає зв’язку";
     document
       .querySelector("#connection")
       .classList.remove("connection-pending");
@@ -336,7 +336,11 @@ function scheduleRefresh(immediate = false, usePolling = false) {
   clearTimeout(pollTimer);
   stateWait?.abort();
   stateWait = null;
-  if (document.visibilityState === "hidden") return;
+  let connection = document.querySelector("#connection");
+  if (document.visibilityState === "hidden") {
+    connection.classList.remove("connection-lan");
+    return;
+  }
   let live =
     !immediate &&
     !usePolling &&
@@ -345,6 +349,7 @@ function scheduleRefresh(immediate = false, usePolling = false) {
     stateETag &&
     !pollFailures &&
     typeof AbortController === "function";
+  connection.classList.toggle("connection-lan", Boolean(live && location.protocol === "http:"));
   let delay = immediate || live
     ? 0
     : Math.min(
@@ -358,6 +363,7 @@ function scheduleRefresh(immediate = false, usePolling = false) {
       stateWait = controller;
       fallback = !(await waitForLocalState(controller));
       if (stateWait !== controller) return;
+      if (fallback) connection.classList.remove("connection-lan");
       stateWait = null;
     }
     if (!refreshing) await refresh();
