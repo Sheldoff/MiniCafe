@@ -4,6 +4,7 @@ export class LiveOrders {
   constructor(state, env) {
     this.state = state;
     this.env = env;
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   async fetch(request) {

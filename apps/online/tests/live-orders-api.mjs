@@ -48,6 +48,9 @@ const cashier = connect("3");
 const bar = connect("4");
 try {
   await Promise.all([once(cashier, "open"), once(bar, "open")]);
+  const pong = once(cashier, "message", { signal: AbortSignal.timeout(5000) });
+  cashier.send("ping");
+  assert.equal(String((await pong)[0]), "pong");
   const state = await api("state", "3");
   const drink = state.products.find((p) => p.route === "bar" && p.active);
   const arrived = once(bar, "message", { signal: AbortSignal.timeout(5000) });
