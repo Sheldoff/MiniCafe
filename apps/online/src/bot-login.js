@@ -2,6 +2,7 @@ import {
   admins,
   hash,
   timestamp,
+  STAFF_SESSION_SECONDS,
   random,
   rateLimit,
   validOrigin,
@@ -43,7 +44,7 @@ export async function createBotSession(env, id) {
       id,
       profile?.name || "Працівник",
       random(),
-      timestamp() + 604800,
+      timestamp() + STAFF_SESSION_SECONDS,
     ),
     ...(access.phone
       ? [

@@ -14,7 +14,6 @@ export function validateCashStock(p, rows) {
       !overrides ||
       typeof overrides !== "object" ||
       Array.isArray(overrides) ||
-      p.stock != null ||
       p.stock_by_cash ||
       Object.keys(overrides).length > 51 ||
       Object.entries(overrides).some(
@@ -58,7 +57,7 @@ export function reconcileCashStock(p, rows = []) {
   if (p.stock_overrides) {
     const valid = cashIds(rows);
     for (const id of Object.keys(p.stock_overrides))
-      if (p.stock != null || !valid.includes(id)) delete p.stock_overrides[id];
+      if (!valid.includes(id)) delete p.stock_overrides[id];
     if (!Object.keys(p.stock_overrides).length) delete p.stock_overrides;
   }
   if (!p.stock_by_cash) return;

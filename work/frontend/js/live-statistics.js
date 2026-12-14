@@ -6,41 +6,166 @@ const chartClock = new Intl.DateTimeFormat("uk-UA", {
   minute: "2-digit",
 });
 
-function liveChart(rows) {
+const sessionCurves = new Map();
+const sessionCurveColors = [
+  "#4477aa",
+  "#228833",
+  "#aa3377",
+  "#aa6622",
+  "#00838b",
+  "#6943a5",
+];
+let sessionCurveBase = null;
+
+function orderMinuteRows(events) {
+  const bins = new Map();
+  for (const event of events) {
+    const at =
+      Math.floor(
+        Date.parse(event.created.replace(" ", "T") + "Z") / chartMinute,
+      ) * chartMinute;
+    if (!Number.isFinite(at)) continue;
+    const quantity = event.items.reduce(
+      (sum, item) => (item.status === "cancelled" ? sum : sum + item.qty),
+      0,
+    );
+    bins.set(at, (bins.get(at) || 0) + quantity);
+  }
+  const rows = [];
+  let previous;
+  const row = (at, qty) => ({ time: new Date(at).toISOString(), qty });
+  for (const at of [...bins.keys()].sort((a, b) => a - b)) {
+    if (at - previous > 1440 * chartMinute)
+      rows.push(row(previous + chartMinute, 0), row(at - chartMinute, 0));
+    else
+      for (let when = previous + chartMinute; when < at; when += chartMinute)
+        rows.push(row(when, 0));
+    rows.push(row(at, bins.get(at)));
+    previous = at;
+  }
+  return rows;
+}
+
+function comparisonSessionName(id) {
+  return (data.sessions || []).find((s) => s.id === id)?.name || "Сесія " + id;
+}
+
+async function addComparisonSession(select) {
+  const id = Number(select.value);
+  const base = sessionCurveBase;
+  if (!id || id === base || sessionCurves.has(id)) return;
+  select.disabled = true;
+  try {
+    const response = await fetch(
+      "/api/stats?" + new URLSearchParams({ session: id, live: 1 }),
+      {
+        headers: auth,
+        cache: "no-store",
+      },
+    );
+    const report = await response.json();
+    if (!response.ok) throw Error(report.error);
+    if (
+      sessionCurveBase !== base ||
+      statsTab !== "online" ||
+      view !== "history"
+    )
+      return;
+    if (!report.live.events?.length)
+      return toast("У вибраній сесії немає замовлень");
+    sessionCurves.set(id, report.live.events);
+    replaceStatistics(liveStatisticsMarkup(liveStatsLast.r));
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    select.disabled = false;
+    select.value = "";
+  }
+}
+
+function removeComparisonSession(id) {
+  sessionCurves.delete(id);
+  if (liveStatsLast) replaceStatistics(liveStatisticsMarkup(liveStatsLast.r));
+}
+
+function comparisonControls(id) {
+  if (!id) return "";
+  const options = (data.sessions || []).filter(
+    (s) => s.id !== id && !sessionCurves.has(s.id),
+  );
+  return `<div class="session-curve-controls"><label>Порівняти сесію <select onchange="addComparisonSession(this)" ${options.length && sessionCurves.size < sessionCurveColors.length ? "" : "disabled"}><option value="">Обрати сесію</option>${options.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></label>${sessionCurves.size ? `<ul class="session-curve-legend"><li><i style="background:var(--accent)"></i>${esc(comparisonSessionName(id))}</li>${[...sessionCurves.keys()].map((key, index) => `<li><i style="background:${sessionCurveColors[index]}"></i>${esc(comparisonSessionName(key))}<button type="button" aria-label="Вилучити сесію ${esc(comparisonSessionName(key))}" onclick="removeComparisonSession(${key})">×</button></li>`).join("")}</ul>` : ""}</div>`;
+}
+
+function liveChart(rows, sessionId) {
+  if (sessionCurveBase !== sessionId) {
+    sessionCurveBase = sessionId;
+    sessionCurves.clear();
+  }
+  const controls = comparisonControls(sessionId);
+  const relative = sessionCurves.size > 0;
+  const series = [
+    { rows, color: "var(--accent)" },
+    ...[...sessionCurves.values()].map((events, index) => ({
+      rows: orderMinuteRows(
+        events.filter(
+          (e) =>
+            analyticsSource === "all" || e.cash_location === analyticsSource,
+        ),
+      ),
+      color: sessionCurveColors[index],
+    })),
+  ].filter((line) => line.rows.length);
+  if (relative) {
+    for (const line of series) {
+      const origin = Date.parse(line.rows[0].time);
+      line.rows = line.rows.map((row) => ({
+        ...row,
+        time: new Date(Date.parse(row.time) - origin).toISOString(),
+      }));
+    }
+  }
   const heading = "<h3>Замовлення</h3>";
-  if (!rows.length)
+  if (!series.length)
     return (
       '<section class="live-card live-time-card">' +
       heading +
-      '<p class="live-empty">Ще немає замовлень для графіка</p></section>'
+      '<p class="live-empty">Ще немає замовлень для графіка</p>' +
+      controls +
+      "</section>"
     );
-  const from = Date.parse(rows[0].time),
-    to = Date.parse(rows.at(-1).time);
+  const from = Math.min(...series.map((line) => Date.parse(line.rows[0].time))),
+    to = Math.max(...series.map((line) => Date.parse(line.rows.at(-1).time)));
   const duration = (to - from) / chartMinute;
   const timeStep =
     (duration <= 8 ? 2 : Math.max(5, Math.ceil(duration / 20) * 5)) *
     chartMinute;
   const span = to - from;
-  const highest = rows.reduce((max, row) => Math.max(max, row.qty), 0);
+  const highest = series.reduce(
+    (max, line) =>
+      line.rows.reduce((highest, row) => Math.max(highest, row.qty), max),
+    0,
+  );
   const countStep = highest <= 8 ? 2 : Math.max(5, Math.ceil(highest / 20) * 5);
   const max = Math.max(countStep, Math.ceil(highest / countStep) * countStep);
   const xFor = (at) => (span ? (100 * (at - from)) / span : 50);
   const yFor = (qty) => 100 * (1 - qty / max);
-  const points = rows.map((row) => ({
-    x: xFor(Date.parse(row.time)),
-    y: yFor(row.qty),
-  }));
-  const curve = points
-    .map((point, i) => {
-      if (!i) {
-        if (points.length === 1) return `M0 ${point.y}H100`;
-        return `M${point.x} ${point.y}`;
-      }
-      const prev = points[i - 1],
-        middle = (prev.x + point.x) / 2;
-      return `C${middle} ${prev.y} ${middle} ${point.y} ${point.x} ${point.y}`;
-    })
-    .join(" ");
+  const curveFor = (values) => {
+    const points = values.map((row) => ({
+      x: xFor(Date.parse(row.time)),
+      y: yFor(row.qty),
+    }));
+    return points
+      .map((point, i) => {
+        if (!i) {
+          if (points.length === 1) return `M0 ${point.y}H100`;
+          return `M${point.x} ${point.y}`;
+        }
+        const prev = points[i - 1],
+          middle = (prev.x + point.x) / 2;
+        return `C${middle} ${prev.y} ${middle} ${point.y} ${point.x} ${point.y}`;
+      })
+      .join(" ");
+  };
   const timeTicks = [from];
   if (span) {
     for (
@@ -57,7 +182,7 @@ function liveChart(rows) {
     { length: max / countStep + 1 },
     (_, i) => i * countStep,
   );
-  return `<section class="live-card live-time-card">${heading}<div class="live-chart-units">Позиції, шт.</div><div class="live-chart-layout" role="img" aria-label="Замовлені позиції за хвилину"><div class="live-chart-counts">${countTicks.map((q) => `<span style="top:${yFor(q)}%">${q}</span>`).join("")}</div><div class="live-chart-plot"><svg class="live-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${timeTicks.map((at) => `<path class="live-chart-grid" d="M${xFor(at)} 0V100"/>`).join("")}${countTicks.map((q) => `<path class="live-chart-grid" d="M0 ${yFor(q)}H100"/>`).join("")}<path d="M0 0V100H100" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/><path d="${curve}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="live-chart-times">${timeTicks.map((at) => `<span style="left:${xFor(at)}%">${chartClock.format(at)}</span>`).join("")}</div></div></div><div class="live-chart-units live-chart-time-unit">Час</div></section>`;
+  return `<section class="live-card live-time-card">${heading}<div class="live-chart-units">Позиції, шт.</div><div class="live-chart-layout" role="img" aria-label="Замовлені позиції за хвилину"><div class="live-chart-counts">${countTicks.map((q) => `<span style="top:${yFor(q)}%">${q}</span>`).join("")}</div><div class="live-chart-plot"><svg class="live-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${timeTicks.map((at) => `<path class="live-chart-grid" d="M${xFor(at)} 0V100"/>`).join("")}${countTicks.map((q) => `<path class="live-chart-grid" d="M0 ${yFor(q)}H100"/>`).join("")}<path d="M0 0V100H100" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/>${series.map((line) => `<path d="${curveFor(line.rows)}" fill="none" stroke="${line.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join("")}</svg><div class="live-chart-times">${timeTicks.map((at) => `<span style="left:${xFor(at)}%">${relative ? Math.round(at / chartMinute) : chartClock.format(at)}</span>`).join("")}</div></div></div><div class="live-chart-units live-chart-time-unit">${relative ? "Хвилини від першого замовлення" : "Час"}</div>${controls}</section>`;
 }
 function liveShare(value, total) {
   return (total > 0 ? Math.max(0, value) / total : 0).toLocaleString("uk-UA", {
@@ -109,7 +234,7 @@ function liveBreakdown(key, title, rows, currency, controls = "") {
 function liveBars(rows, currency) {
   const total = rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
   const max = Math.max(1, ...rows.map((r) => r.value));
-  return `${rows.length ? rows.map((r) => `<div class="live-breakdown"><div><span>${esc(r.name)}</span><b>${currency ? money(r.value) : r.value} · ${liveShare(r.value, total)}</b></div><div class="live-track"><span style="width:${(Math.max(0, r.value) / max) * 100}%;${/^#[a-f0-9]{6}$/i.test(r.color || "") ? "background:" + r.color : ""}"></span></div>${r.hint ? `<small>${esc(r.hint)}</small>` : ""}</div>`).join("") : '<p class="live-empty">Дані з’являться після оформлення замовлень</p>'}`;
+  return `${rows.length ? rows.map((r) => `<div class="live-breakdown"><div><span>${esc(r.name)}</span><b>${currency ? money(r.value) : r.value + "шт"} ${liveShare(r.value, total)}</b></div><div class="live-track"><span style="width:${(Math.max(0, r.value) / max) * 100}%;${/^#[a-f0-9]{6}$/i.test(r.color || "") ? "background:" + r.color : ""}"></span></div>${r.hint ? `<small>${esc(r.hint)}</small>` : ""}</div>`).join("") : '<p class="live-empty">Дані з’являться після оформлення замовлень</p>'}`;
 }
 function livePie(rows, currency) {
   const total = rows.reduce((sum, row) => sum + Math.max(0, row.value), 0);
@@ -132,7 +257,7 @@ function livePie(rows, currency) {
     start = end;
     return { segment, row, color };
   });
-  return `<div class="live-pie-layout"><div class="live-pie" aria-hidden="true" style="background:conic-gradient(${legend.map((entry) => entry.segment).join(",")})"></div><ul class="live-pie-legend">${legend.map(({ row, color }) => `<li><span style="background:${color}" aria-hidden="true"></span>${esc(row.name)} <b>${currency ? money(row.value) : row.value} · ${liveShare(row.value, total)}</b></li>`).join("")}</ul></div>`;
+  return `<div class="live-pie-layout"><div class="live-pie" aria-hidden="true" style="background:conic-gradient(${legend.map((entry) => entry.segment).join(",")})"></div><ul class="live-pie-legend">${legend.map(({ row, color }) => `<li><span style="background:${color}" aria-hidden="true"></span>${esc(row.name)} <b>${currency ? money(row.value) : row.value + "шт"} ${liveShare(row.value, total)}</b></li>`).join("")}</ul></div>`;
 }
 function liveStatisticsMarkup(r, error = "") {
   const l = r.live,

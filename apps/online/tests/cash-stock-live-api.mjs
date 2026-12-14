@@ -82,6 +82,27 @@ try {
     stock_by_cash: { cash: 0, [cash]: 7, [second]: 13 },
   };
   await post("product", input);
+  await post("product", {
+    id: drink.id, name: drink.name, category: drink.category,
+    route: drink.route, price: drink.price, stock: 12,
+  });
+  await post("cash-stock/update", {
+    location_id: cash, items: [{ id: drink.id, previous: 12, stock: 3 }],
+  });
+  const editedDrink = (await read("state")).products.find((p) => p.id === drink.id);
+  assert.equal(editedDrink.stock, 12);
+  assert.deepEqual(editedDrink.stock_overrides, { [cash]: 3 });
+  await post("cash-stock/update", {
+    location_id: cash, items: [{ id: drink.id, previous: 12, stock: 8 }],
+  }, 400);
+  await post("product", {
+    id: drink.id, name: drink.name, category: drink.category, route: drink.route,
+    price: drink.price, stock: 12, stock_by_cash: { cash: 12 },
+  });
+  await post("product", {
+    id: drink.id, name: drink.name, category: drink.category, route: drink.route,
+    price: drink.price, stock: null, stock_by_cash: null,
+  });
   await post(
     "product",
     { ...input, stock_by_cash: { cash: 1, [cash]: 7, [second]: 13 } },

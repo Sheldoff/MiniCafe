@@ -19,6 +19,7 @@
     ],
   },
   "vars": {
+    "PRESENCE_ALIK_ID": "600810855",
     "ADMIN_TELEGRAM_IDS": "600810855,1402380598",
     "TELEGRAM_CLIENT_ID": "9119381884",
     "TELEGRAM_BOT_USERNAME": "minicafe_loginbot",

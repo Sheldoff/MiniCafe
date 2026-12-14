@@ -306,7 +306,7 @@ function minuteTimeline(live) {
           ),
         ),
       );
-      return `<div class="minute-lane" style="min-height:${32 + rows * 24}px" data-popup-side="${index < cashes.length / 2 ? "above" : "below"}"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="left:${((at - start) / columns) * 100}%"><summary aria-label="${orders.length} замовлень, ${time(at * 60000)}">${timelineProducts(orders)}</summary><div class="timeline-popup" popover="manual"><b>${time(at * 60000)}</b>${orders.map((e) => `<p><strong>${esc(e.guest || "Гість")}</strong> · #${e.session_number ?? e.id} · ${money(e.payment?.total ?? e.items.filter((i) => i.status !== "cancelled").reduce((total, i) => total + i.qty * i.price, 0))}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
+      return `<div class="minute-lane" style="min-height:${32 + rows * 24}px" data-popup-side="${index < cashes.length / 2 ? "above" : "below"}"><b>${esc(c.name)}</b>${[...bins].map(([at, orders]) => `<details data-timeline-slot="${c.id}-${at}" style="left:${((at - start) / columns) * 100}%"><summary aria-label="${orders.length} замовлень, ${time(at * 60000)}">${timelineProducts(orders)}</summary><div class="timeline-popup" popover="manual"><b>${time(at * 60000)}</b>${orders.map((e) => `<p><strong>${esc(e.guest || "Гість")} #${e.session_number ?? e.id}</strong> · ${money(e.payment?.total ?? e.items.filter((i) => i.status !== "cancelled").reduce((total, i) => total + i.qty * i.price, 0))}</p>${e.items.map((i) => `<p>${i.qty} × ${esc(i.name)}${i.status === "cancelled" ? " · скасовано" : ""}</p>`).join("")}`).join("")}</div></details>`).join("")}</div>`;
     })
     .join(
       "",
@@ -315,13 +315,11 @@ function minuteTimeline(live) {
 
 let analyticsGroup = "cash",
   analyticsMetric = "orders",
-  analyticsSource = "all",
-  paymentMetric = "amount";
+  analyticsSource = "all";
 function analyticsChanged(key, value) {
   if (key === "group") analyticsGroup = value;
   if (key === "metric") analyticsMetric = value;
   if (key === "source") analyticsSource = value;
-  if (key === "payment") paymentMetric = value;
   if (liveStatsLast) replaceStatistics(liveStatisticsMarkup(liveStatsLast.r));
 }
 function interactiveAnalytics(r) {
@@ -333,22 +331,8 @@ function interactiveAnalytics(r) {
   const events = (r.live.events || []).filter(
       (e) => analyticsSource === "all" || e.cash_location === analyticsSource,
     ),
-    groups = new Map(),
-    minutes = new Map();
+    groups = new Map();
   for (const e of events) {
-    const minute =
-        Math.floor(
-          Date.parse(e.created.replace(" ", "T") + "Z") / chartMinute,
-        ) * chartMinute,
-      m = minutes.get(minute) || {
-        time: new Date(minute).toISOString(),
-        qty: 0,
-      };
-    for (const item of e.items) {
-      if (item.status === "cancelled") continue;
-      m.qty += item.qty;
-    }
-    minutes.set(minute, m);
     const keys = new Map();
     for (const i of e.items) {
       if (i.status === "cancelled") continue;
@@ -385,18 +369,7 @@ function interactiveAnalytics(r) {
       groups.set(id, row);
     }
   }
-  const timeRows = [];
-  const zero = (at) => ({ time: new Date(at).toISOString(), qty: 0 });
-  for (const at of [...minutes.keys()].sort((a, b) => a - b)) {
-    const previous = Date.parse(timeRows.at(-1)?.time);
-    if (at - previous > 1440 * chartMinute) {
-      timeRows.push(zero(previous + chartMinute), zero(at - chartMinute));
-    } else {
-      for (let t = previous + chartMinute; t < at; t += chartMinute)
-        timeRows.push(zero(t));
-    }
-    timeRows.push(minutes.get(at));
-  }
+  const timeRows = orderMinuteRows(events);
   const options = (values, selected) =>
     values
       .map(
@@ -413,47 +386,6 @@ function interactiveAnalytics(r) {
           : 0
         : g[analyticsMetric],
   }));
-  const drinkGroups = new Map(),
-    foodGroups = new Map();
-  for (const e of events)
-    for (const i of e.items) {
-      if (i.status === "cancelled") continue;
-      const group = i.route === "bar" ? drinkGroups : foodGroups;
-      group.set(i.name, (group.get(i.name) || 0) + i.qty);
-    }
-  const portions = (group) =>
-    [...group].map(([name, value]) => ({ name, value }));
-  const totals =
-    analyticsSource === "all"
-      ? {
-          cash: r.cash,
-          card: r.card,
-          cash_count: r.cash_count,
-          card_count: r.card_count,
-        }
-      : events.reduce(
-          (v, e) => {
-            v.cash += e.payment?.cash_amount || 0;
-            v.card += e.payment?.card_amount || 0;
-            v.cash_count +=
-              (e.payment?.cash_given ?? e.payment?.cash_amount ?? 0) > 0
-                ? 1
-                : 0;
-            v.card_count += e.payment?.card_amount > 0 ? 1 : 0;
-            return v;
-          },
-          { cash: 0, card: 0, cash_count: 0, card_count: 0 },
-        );
-  const payments =
-    paymentMetric === "amount"
-      ? [
-          { name: "Готівка", value: totals.cash },
-          { name: "Картка", value: totals.card },
-        ]
-      : [
-          { name: "Готівка", value: totals.cash_count },
-          { name: "Картка", value: totals.card_count },
-        ];
   return `${liveBreakdown(
     "comparison",
     "Порівняння",
@@ -484,19 +416,7 @@ function interactiveAnalytics(r) {
       .join(
         "",
       )}</select></div><p class="muted">Без скасованих позицій. Детальні порівняння — за чеками вибраної сесії. Спільні видачі враховують спільне замовлення у кожному напрямку.</p>`,
-  )}${liveChart(timeRows)}${liveBreakdown("drinks", "Напої", portions(drinkGroups), false)}${liveBreakdown("food", "Їжа", portions(foodGroups), false)}${liveBreakdown(
-    "payment",
-    "Оплата",
-    payments,
-    paymentMetric === "amount",
-    `<select aria-label="Показник оплати" onchange="analyticsChanged('payment',this.value)">${options(
-      [
-        ["amount", "Сума"],
-        ["count", "Кількість оплат"],
-      ],
-      paymentMetric,
-    )}</select>`,
-  )}`;
+  )}${liveChart(timeRows, r.session_id)}`;
 }
 
 function positionTimelinePopup(slot) {

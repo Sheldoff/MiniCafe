@@ -44,7 +44,7 @@ Client Secret — лише Workers Secret TELEGRAM_CLIENT_SECRET. Для нал�
 створити приватний .env.telegram.local.json з TELEGRAM_CLIENT_ID,
 TELEGRAM_CLIENT_SECRET, TELEGRAM_BOT_USERNAME; виконати node configure-telegram.mjs.
 Цей файл, OAuth-конфіг .wrangler-auth і локальні бази не комітити/не архівувати.
-Bot Token для цього способу входу не потрібний. Сесія діє до 7 діб; зміна ролі
+Bot Token для цього способу входу не потрібний. Сесія діє до 180 діб; зміна ролі
 чи відкликання доступу анулює сесії працівника. Cookie Secure/HttpOnly,
 записи вимагають CSRF-токен і правильний Origin. Ролі перевіряються сервером.
 

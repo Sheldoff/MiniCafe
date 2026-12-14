@@ -2,6 +2,46 @@
   if (typeof WebSocket !== "function") return;
 
   const status = document.querySelector("#connection");
+  let device = crypto.randomUUID();
+  try {
+    device = localStorage.getItem("minicafe-presence-device") || device;
+    localStorage.setItem("minicafe-presence-device", device);
+  } catch {}
+
+  const presence = document.createElement("button");
+  presence.type = "button";
+  presence.className = "presence-trigger";
+  presence.setAttribute("aria-label", "Хто зараз онлайн");
+  status.before(presence);
+  presence.appendChild(status);
+  presence.addEventListener("click", async (event) => {
+    event.stopPropagation();
+    closeOrderDialog(true);
+    const box = document.createElement("div");
+    box.id = "orderDialog";
+    box.className = "order-dialog";
+    box.innerHTML = '<section class="order-dialog-card" role="dialog" aria-modal="true" aria-label="Хто онлайн"><h2>Хто онлайн</h2><ul class="presence-list" aria-live="polite"><li>Завантаження…</li></ul><button type="button" onclick="closeOrderDialog()">Закрити</button></section>';
+    document.body.appendChild(box);
+    openOrderDialog(box);
+    box.querySelector("button").focus();
+    const list = box.querySelector("ul");
+    try {
+      const response = await fetch("/api/live-staff", { cache: "no-store" });
+      if (!response.ok) throw Error();
+      const rows = await response.json();
+      const icons = {
+        phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+        tablet: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/>',
+        desktop: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/>',
+      };
+      list.innerHTML = rows.map(({name, kind}) =>
+        '<li><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + (icons[kind] || icons.desktop) + '</svg> ' + esc(name) + '</li>'
+      ).join("") || "<li>Немає підключених пристроїв</li>";
+    } catch {
+      list.textContent = "Не вдалося завантажити список";
+    }
+  });
+
   let socket, retryTimer, probeTimer, retryDelay = 1000;
 
   function showLive(active) {
@@ -37,6 +77,7 @@
     if (socket || document.hidden || !navigator.onLine) return;
     clearTimeout(retryTimer);
     const url = new URL("/api/live-orders", location.href);
+    url.searchParams.set("device", device);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     const current = new WebSocket(url);
     socket = current;

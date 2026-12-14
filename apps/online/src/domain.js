@@ -104,6 +104,7 @@ function session(d, name = "") {
         new Date().toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv" }),
     started: now(),
     ended: null,
+    next_order_number: 1,
   });
   d.active_session = id;
   for (const e of d.calculator_expenses)
@@ -252,7 +253,10 @@ export function mutate(
         )
       )
         fail("Таке ім’я вже є");
-      d.visitors[index].name = name;
+      const visitor = d.visitors[index];
+      if (visitor.name !== name)
+        visitor.history_names = [...new Set([...(visitor.history_names || []), visitor.name])].slice(-100);
+      visitor.name = name;
       if (input.aliases !== undefined)
         d.visitors[index].aliases = visitorAliases(input.aliases);
     }
@@ -279,11 +283,10 @@ export function mutate(
           0,
         );
         integer(product.stock, 0, 1000000);
-      } else if (product.stock == null) {
+      } else if (product.stock == null || locations.length > 1 || product.stock_overrides?.[cash] !== undefined) {
         product.stock_overrides ||= {};
         product.stock_overrides[cash] = stock;
-      } else if (locations.length === 1) product.stock = stock;
-      else fail("Спочатку розподіліть залишок між касами в меню");
+      } else product.stock = stock;
       validateCashStock(product, d.locations);
     }
     changed.add("products");
@@ -318,11 +321,11 @@ export function mutate(
           1000000,
         );
     }
-    if (product.stock != null) delete product.stock_overrides;
     if ("stock_by_cash" in input) {
       if (input.stock_by_cash === null) delete product.stock_by_cash;
       else {
         product.stock_by_cash = structuredClone(input.stock_by_cash);
+        delete product.stock_overrides;
         validateCashStock(product, d.locations || []);
       }
     } else reconcileCashStock(product, d.locations || []);
