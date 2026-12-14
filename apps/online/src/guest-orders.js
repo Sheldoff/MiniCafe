@@ -151,7 +151,7 @@ function sharedCatalog(rows, locations) {
     products: [...combined.values()].sort((a, b) => a.id - b.id),
   };
 }
-export async function guestOrders(request, env) {
+export async function guestOrders(request, env, onCodeCreated) {
   const url = new URL(request.url),
     path = url.pathname;
   if (
@@ -242,6 +242,14 @@ export async function guestOrders(request, env) {
     );
   if (path === "/api/guest-codes" && request.method === "GET") {
     const cash = user.location || url.searchParams.get("cash") || "cash";
+    if (url.searchParams.get("count") === "1") {
+      const row = await env.DB.prepare(
+        `SELECT count(*) AS count FROM guest_codes WHERE expires>? AND used_request IS NULL
+         AND json_extract(data,'$.code') GLOB '[0-9][0-9][0-9]'
+         AND coalesce(json_extract(data,'$.cash'),'') IN ('',?)`,
+      ).bind(timestamp(), cash).first();
+      return json({ count: row.count });
+    }
     const rows = (
       await env.DB.prepare(
         "SELECT data FROM guest_codes WHERE expires>? AND used_request IS NULL ORDER BY expires",
@@ -377,12 +385,14 @@ export async function guestOrders(request, env) {
         now + 1800,
       )
       .run();
-    if (result.meta.changes)
+    if (result.meta.changes) {
+      onCodeCreated?.();
       return json({
         code,
         expires_in: 1800,
         total: items.reduce((sum, p) => sum + p.price * p.qty, 0),
       });
+    }
   }
   return json({ error: "Не вдалося створити код. Повторіть." }, 409);
 }

@@ -94,6 +94,15 @@ const writes = new Set([
   "restore",
 ]);
 
+function notifyLiveOrders(env, ctx) {
+  if (!env.LIVE_ORDERS) return;
+  ctx.waitUntil(
+    Promise.resolve()
+      .then(() => env.LIVE_ORDERS.getByName("staff").fetch("https://live-orders/notify", { method: "POST" }))
+      .catch(() => console.warn("Live order notification unavailable")),
+  );
+}
+
 async function handle(request, env, ctx) {
   const url = new URL(request.url),
     path = url.pathname.slice(5);
@@ -111,7 +120,7 @@ async function handle(request, env, ctx) {
   if (transfer) return transfer;
   const payment = await paymentRoutes(request, env);
   if (payment) return payment;
-  const guest = await guestOrders(request, env);
+  const guest = await guestOrders(request, env, () => notifyLiveOrders(env, ctx));
   if (guest) return guest;
   if (url.pathname.startsWith("/private/"))
     return new Response("Not found", { status: 404, headers });
@@ -737,16 +746,7 @@ async function handle(request, env, ctx) {
           ]
         : [];
       await commit(env.DB, before, after, images, guards);
-      if (env.LIVE_ORDERS && changed.has("orders"))
-        ctx.waitUntil(
-          Promise.resolve()
-            .then(() =>
-              env.LIVE_ORDERS.getByName("staff").fetch("https://live-orders/notify", {
-                method: "POST",
-              }),
-            )
-            .catch(() => console.warn("Live order notification unavailable")),
-        );
+      if (changed.has("orders")) notifyLiveOrders(env, ctx);
       return json(result);
     } catch (error) {
       if (!String(error).includes("CHECK constraint failed")) throw error;

@@ -34,11 +34,14 @@ try {
   const p = menu.products.find((p) => p.available && p.limit >= 2);
   assert.ok(p);
   const before = await call("state", undefined, "1");
+  const firstCount = await call("guest-codes?count=1", undefined, "3");
   const code = await call("public/code", {
     items: [{ id: p.id, qty: 2, price: 1 }],
   });
   assert.match(code.code, /^\d{3}$/);
   assert.equal(code.total, p.price * 2);
+  assert.deepEqual(await call("guest-codes?count=1", undefined, "3"), { count: firstCount.count + 1 });
+  await call("guest-codes?count=1", undefined, undefined, 401);
   await call("guest-codes", undefined, undefined, 401);
   await call("guest-codes", undefined, "4", 403);
   assert.ok(
@@ -91,7 +94,9 @@ try {
     card_amount: p.price * 2,
     items: [{ id: p.id, qty: 2 }],
   };
+  const pending = await call("guest-codes?count=1", undefined, "3");
   const order = await call("order", payload, "3");
+  assert.deepEqual(await call("guest-codes?count=1", undefined, "3"), { count: pending.count - 1 });
   assert.equal(
     (await call("guest-codes", undefined, "3")).codes.some(
       (c) => c.code === code.code,
