@@ -74,6 +74,7 @@ export function liveSession(orders, active = false, ended = "") {
         guest: o.guest || "",
         payment: o.payment || null,
         created: o.created,
+        paid_at: o.paid_at || o.created,
         cash_location: o.cash_location || "cash",
         session_number: o.session_number,
         items: o.items.map((i) => ({

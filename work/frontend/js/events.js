@@ -249,6 +249,7 @@ document.addEventListener(
   (event) => {
     let field = event.target;
     if (!isMoneyField(field)) return;
+    if (field.id === "cardPaid") focusCardPayment();
     let value = String(field.value).trim().replace(",", "."),
       parts = value.split(".");
     field.dataset.moneyFraction = ((parts[1] || "") + "00").slice(0, 2);

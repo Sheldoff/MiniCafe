@@ -285,24 +285,58 @@ html.cloud-online #toast:empty {
   color: var(--text);
 }
 
-#connection.connection-cloud-live:not(.connection-pending, .status-offline)::before {
+#connection.connection-cloud-live:not(.connection-pending, .status-offline, .network-offline)::before {
   content: "";
   display: inline-block;
-  width: 13px;
-  height: 13px;
-  margin-inline-end: 4px;
-  vertical-align: -2px;
+  width: 26px;
+  height: 26px;
+  vertical-align: middle;
   background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 8.5a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0'/%3E%3Ccircle cx='12' cy='19' r='1' fill='black' stroke='none'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 header .presence-trigger {
+  margin-inline-start: auto;
+  flex: none;
   padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   box-shadow: none;
+}
+header .presence-trigger:has(#connection:not(.connection-cloud-live, .connection-pending, .status-offline, .network-offline)) {
+  display: none;
+}
+header .presence-trigger #connection {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  font-size: 0;
+}
+.presence-trigger #connection:is(.connection-pending, .status-offline, .network-offline)::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: presence-loader .8s linear infinite;
+}
+.presence-trigger #connection:is(.connection-pending, .status-offline, .network-offline)::after {
+  content: "Не підключено";
+  margin-inline-start: 6px;
+  font-size: 12px;
+}
+@keyframes presence-loader {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .presence-trigger #connection::before { animation: none; }
 }
 .presence-list {
   list-style: none;

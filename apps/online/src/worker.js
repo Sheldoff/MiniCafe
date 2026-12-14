@@ -53,6 +53,15 @@ const matchesETag = (request, etag) =>
     const tag = value.trim().replace(/^W\//, "");
     return tag === "*" || tag === etag.replace(/^W\//, "");
   });
+async function presenceNetwork(request) {
+  const address = request.headers.get("CF-Connecting-IP") || "local";
+  if (!address.includes(":")) return hash(address);
+  const [head, tail = ""] = address.split("::");
+  const left = head.split(":").filter(Boolean);
+  const right = tail.split(":").filter(Boolean);
+  const expanded = [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return hash(expanded.slice(0, 4).map((part) => parseInt(part, 16)).join(":"));
+}
 const writes = new Set([
   "product",
   "delete-product",
@@ -158,7 +167,10 @@ async function handle(request, env, ctx) {
   if (!user)
     return json({ error: "Потрібен вхід працівника через Telegram" }, 401);
   if (path === "live-staff" && request.method === "GET") {
-    const presence = await env.LIVE_ORDERS.getByName("staff").fetch("https://live-orders/presence");
+    const presence = await env.LIVE_ORDERS.getByName("staff").fetch("https://live-orders/presence", {
+      headers: url.searchParams.has("network")
+        ? { "X-Presence-Network": await presenceNetwork(request) } : {},
+    });
     return json(await presence.json());
   }
   if (path === "live-orders" && request.method === "GET") {
@@ -177,6 +189,7 @@ async function handle(request, env, ctx) {
       headers: {
         Upgrade: "websocket",
         "X-Device-Kind": kind,
+        "X-Presence-Network": await presenceNetwork(request),
         "X-Session-Hash": await hash(cookie(request, "__Host-minicafe_session")),
       },
     });

@@ -16,20 +16,41 @@ const sessionCurveColors = [
   "#6943a5",
 ];
 let sessionCurveBase = null;
+let comparisonMetric = "orders";
+
+function selectComparisonMetric(value) {
+  comparisonMetric = value === "revenue" ? "revenue" : "orders";
+  if (liveStatsLast) replaceStatistics(liveStatisticsMarkup(liveStatsLast.r));
+}
 
 function orderMinuteRows(events) {
   const bins = new Map();
   for (const event of events) {
     const at =
       Math.floor(
-        Date.parse(event.created.replace(" ", "T") + "Z") / chartMinute,
+        Date.parse(
+          (comparisonMetric === "revenue"
+            ? event.paid_at || event.created
+            : event.created
+          ).replace(" ", "T") + "Z",
+        ) / chartMinute,
       ) * chartMinute;
     if (!Number.isFinite(at)) continue;
     const quantity = event.items.reduce(
       (sum, item) => (item.status === "cancelled" ? sum : sum + item.qty),
       0,
     );
-    bins.set(at, (bins.get(at) || 0) + quantity);
+    const revenue = event.payment
+      ? (event.payment.cash_amount || 0) + (event.payment.card_amount || 0)
+      : event.items.reduce(
+          (sum, item) =>
+            item.status === "cancelled"
+              ? sum
+              : sum + item.qty * (item.price || 0),
+          0,
+        );
+    const value = comparisonMetric === "revenue" ? revenue / 100 : quantity;
+    bins.set(at, (bins.get(at) || 0) + value);
   }
   const rows = [];
   let previous;
@@ -47,7 +68,12 @@ function orderMinuteRows(events) {
 }
 
 function comparisonSessionName(id) {
-  return (data.sessions || []).find((s) => s.id === id)?.name || "Сесія " + id;
+  const sessions = data.sessions || [];
+  const name = sessions.find((s) => s.id === id)?.name;
+  if (!name) return "Сесія " + id;
+  return sessions.some((s) => s.id !== id && s.name === name)
+    ? name + " · #" + id
+    : name;
 }
 
 async function addComparisonSession(select) {
@@ -93,7 +119,7 @@ function comparisonControls(id) {
   const options = (data.sessions || []).filter(
     (s) => s.id !== id && !sessionCurves.has(s.id),
   );
-  return `<div class="session-curve-controls"><label>Порівняти сесію <select onchange="addComparisonSession(this)" ${options.length && sessionCurves.size < sessionCurveColors.length ? "" : "disabled"}><option value="">Обрати сесію</option>${options.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></label>${sessionCurves.size ? `<ul class="session-curve-legend"><li><i style="background:var(--accent)"></i>${esc(comparisonSessionName(id))}</li>${[...sessionCurves.keys()].map((key, index) => `<li><i style="background:${sessionCurveColors[index]}"></i>${esc(comparisonSessionName(key))}<button type="button" aria-label="Вилучити сесію ${esc(comparisonSessionName(key))}" onclick="removeComparisonSession(${key})">×</button></li>`).join("")}</ul>` : ""}</div>`;
+  return `<div class="session-curve-controls"><label>Порівняти сесію <select onchange="addComparisonSession(this)" ${options.length && sessionCurves.size < sessionCurveColors.length ? "" : "disabled"}><option value="">Обрати сесію</option>${options.map((s) => `<option value="${s.id}">${esc(comparisonSessionName(s.id))}</option>`).join("")}</select></label>${sessionCurves.size ? `<ul class="session-curve-legend"><li><i style="background:var(--accent)"></i>${esc(comparisonSessionName(id))}</li>${[...sessionCurves.keys()].map((key, index) => `<li><i style="background:${sessionCurveColors[index]}"></i>${esc(comparisonSessionName(key))}<button type="button" aria-label="Вилучити сесію ${esc(comparisonSessionName(key))}" onclick="removeComparisonSession(${key})">×</button></li>`).join("")}</ul>` : ""}</div>`;
 }
 
 function liveChart(rows, sessionId) {
@@ -124,7 +150,8 @@ function liveChart(rows, sessionId) {
       }));
     }
   }
-  const heading = "<h3>Замовлення</h3>";
+  const revenue = comparisonMetric === "revenue";
+  const heading = `<div class="live-chart-heading"><h3>Графіки порівняння</h3><select aria-label="Що порівнювати" onchange="selectComparisonMetric(this.value)"><option value="orders" ${revenue ? "" : "selected"}>Замовлення</option><option value="revenue" ${revenue ? "selected" : ""}>Виручка</option></select></div>`;
   if (!series.length)
     return (
       '<section class="live-card live-time-card">' +
@@ -182,7 +209,7 @@ function liveChart(rows, sessionId) {
     { length: max / countStep + 1 },
     (_, i) => i * countStep,
   );
-  return `<section class="live-card live-time-card">${heading}<div class="live-chart-units">Позиції, шт.</div><div class="live-chart-layout" role="img" aria-label="Замовлені позиції за хвилину"><div class="live-chart-counts">${countTicks.map((q) => `<span style="top:${yFor(q)}%">${q}</span>`).join("")}</div><div class="live-chart-plot"><svg class="live-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${timeTicks.map((at) => `<path class="live-chart-grid" d="M${xFor(at)} 0V100"/>`).join("")}${countTicks.map((q) => `<path class="live-chart-grid" d="M0 ${yFor(q)}H100"/>`).join("")}<path d="M0 0V100H100" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/>${series.map((line) => `<path d="${curveFor(line.rows)}" fill="none" stroke="${line.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join("")}</svg><div class="live-chart-times">${timeTicks.map((at) => `<span style="left:${xFor(at)}%">${relative ? Math.round(at / chartMinute) : chartClock.format(at)}</span>`).join("")}</div></div></div><div class="live-chart-units live-chart-time-unit">${relative ? "Хвилини від першого замовлення" : "Час"}</div>${controls}</section>`;
+  return `<section class="live-card live-time-card">${heading}<div class="live-chart-units">${revenue ? "Виручка, грн" : "Позиції, шт."}</div><div class="live-chart-layout" role="img" aria-label="${revenue ? "Виручка за хвилину" : "Замовлені позиції за хвилину"}"><div class="live-chart-counts">${countTicks.map((q) => `<span style="top:${yFor(q)}%">${q}</span>`).join("")}</div><div class="live-chart-plot"><svg class="live-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${timeTicks.map((at) => `<path class="live-chart-grid" d="M${xFor(at)} 0V100"/>`).join("")}${countTicks.map((q) => `<path class="live-chart-grid" d="M0 ${yFor(q)}H100"/>`).join("")}<path d="M0 0V100H100" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/>${series.map((line) => `<path d="${curveFor(line.rows)}" fill="none" stroke="${line.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join("")}</svg><div class="live-chart-times">${timeTicks.map((at) => `<span style="left:${xFor(at)}%">${relative ? Math.round(at / chartMinute) : chartClock.format(at)}</span>`).join("")}</div></div></div><div class="live-chart-units live-chart-time-unit">${relative ? (revenue ? "Хвилини від першої оплати" : "Хвилини від першого замовлення") : "Час"}</div>${controls}</section>`;
 }
 function liveShare(value, total) {
   return (total > 0 ? Math.max(0, value) / total : 0).toLocaleString("uk-UA", {

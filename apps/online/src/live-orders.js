@@ -10,10 +10,12 @@ export class LiveOrders {
   async fetch(request) {
     if (new URL(request.url).pathname === "/presence") {
       const devices = new Map();
+      const network = request.headers.get("X-Presence-Network");
       await Promise.all(
         this.state.getWebSockets().map(async (socket) => {
           if (socket.readyState !== 1) return;
           const entry = socket.deserializeAttachment();
+          if (network && entry?.network !== network) return;
           const user = await identityByHash(entry?.session || entry, this.env);
           if (!user) return;
           const name =
@@ -45,6 +47,7 @@ export class LiveOrders {
     server.serializeAttachment({
       session: request.headers.get("X-Session-Hash"),
       kind: request.headers.get("X-Device-Kind"),
+      network: request.headers.get("X-Presence-Network"),
       device: new URL(request.url).searchParams.get("device") || crypto.randomUUID(),
     });
     this.state.acceptWebSocket(server);

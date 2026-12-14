@@ -50,6 +50,16 @@
     else status.removeAttribute("title");
   }
 
+  async function updateIndicator(current) {
+    try {
+      const response = await fetch("/api/live-staff?network=1", { cache: "no-store" });
+      const count = response.ok ? (await response.json()).length : 0;
+      if (socket === current) showLive(count >= 2);
+    } catch {
+      if (socket === current) showLive(false);
+    }
+  }
+
   function disconnect() {
     const current = socket;
     socket = null;
@@ -92,7 +102,7 @@
       if (socket !== current) return;
       if (data === "pong") {
         clearTimeout(probeTimer);
-        showLive(true);
+        updateIndicator(current);
         retryDelay = 1000;
         probeTimer = setTimeout(() => probe(current), 15000);
       } else if (data === "orders-changed") {
@@ -103,8 +113,14 @@
     current.addEventListener("close", ({ code }) => reconnect(current, code));
   }
 
-  window.addEventListener("online", connect);
-  window.addEventListener("offline", disconnect);
+  window.addEventListener("online", () => {
+    status.classList.remove("network-offline");
+    connect();
+  });
+  window.addEventListener("offline", () => {
+    status.classList.add("network-offline");
+    disconnect();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) disconnect();
     else connect();

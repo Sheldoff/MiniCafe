@@ -683,3 +683,37 @@
   width: 20px;
   height: 3px;
 }
+
+.report-chart .live-breakdown b,
+.report-chart .live-pie-legend b {
+  font-weight: 400;
+}
+.report-sort-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block: 4px;
+}
+.report-sort-button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 4px 2px;
+  box-shadow: none;
+}
+.report-sort-controls .report-sort-button {
+  padding-inline: 8px;
+}
+.report-check {
+  text-align: inherit;
+}
+.session-curve-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.session-curve-controls .session-curve-legend {
+  margin: 0;
+}

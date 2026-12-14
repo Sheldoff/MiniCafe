@@ -863,7 +863,13 @@ export function report(d, params) {
   for (const o of orders) {
     const total = o.items.reduce((s, i) => s + i.price * i.qty, 0);
     r.revenue += total;
-    r.max_check = Math.max(r.max_check, total);
+    if (!r.max_check_order || total > r.max_check) {
+      r.max_check = total;
+      r.max_check_order = {
+        guest: o.guest || "",
+        items: o.items.filter((i) => i.status !== "cancelled").map(({name, qty}) => ({name, qty})),
+      };
+    }
     if (o.gift) r.gift_count++;
     else checks.push(total);
     if (!r.first_order || o.created < r.first_order) r.first_order = o.created;
