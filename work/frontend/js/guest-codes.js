@@ -1,5 +1,38 @@
 // Shared cashier guest-code flow for the phone server and Cloudflare.
 const cloudImportedCodes = new Map();
+let guestCodeCountRequest = 0;
+
+async function updateGuestCodeCount() {
+  if (view !== "cash" || !hasServerState || document.hidden) return;
+  const button = document.querySelector("[data-guest-code]");
+  if (!button) return;
+  const cash = data.access_location || activeLocation || "cash";
+  const request = ++guestCodeCountRequest;
+  try {
+    const response = await fetch(
+      "/api/guest-codes?" + new URLSearchParams({ cash, count: 1 }),
+      {
+        headers: auth,
+        cache: "no-store",
+      },
+    );
+    if (!response.ok) return;
+    const result = await response.json();
+    const count = result.count ?? result.codes?.length;
+    if (
+      request !== guestCodeCountRequest ||
+      !button.isConnected ||
+      cash !== (data.access_location || activeLocation || "cash") ||
+      !Number.isSafeInteger(count) ||
+      count < 0
+    )
+      return;
+    button.textContent = count + " Код";
+    button.setAttribute("aria-label", "Код. Необроблених замовлень: " + count);
+  } catch {
+    // Keep the last available count during a temporary connection failure.
+  }
+}
 const cloudBaseCategories = drawCategories;
 drawCategories = function () {
   cloudBaseCategories();
@@ -12,6 +45,7 @@ drawCategories = function () {
     b.textContent = "Код";
     b.onclick = () => cloudEnterGuestCode();
     host.appendChild(b);
+    updateGuestCodeCount();
   }
 };
 const cloudBasePost = post;

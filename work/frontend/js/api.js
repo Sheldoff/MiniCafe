@@ -161,6 +161,7 @@ async function fetchState() {
         .querySelector("#connection")
         .classList.remove("status-offline", "connection-pending");
       finishManualRefresh();
+      updateGuestCodeCount();
       return true;
     }
     if (!Array.isArray(next.products) || !Array.isArray(next.orders))
@@ -246,6 +247,7 @@ async function fetchState() {
         (changed && view === "history"))
     )
       orders();
+    if (view === "cash") updateGuestCodeCount();
     if (ordersChanged && view === "cash") loadCardPayments();
     if (
       productsChanged &&

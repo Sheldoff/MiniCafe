@@ -14,6 +14,9 @@
   presence.setAttribute("aria-label", "Хто зараз онлайн");
   status.before(presence);
   presence.appendChild(status);
+  presence.insertAdjacentHTML("beforeend",
+    '<svg class="connection-cloud-icon" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8.5a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></svg>');
+
   presence.addEventListener("click", async (event) => {
     event.stopPropagation();
     closeOrderDialog(true);
