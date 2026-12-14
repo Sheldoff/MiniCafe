@@ -201,11 +201,83 @@ function renderHistoryCompact(orders, total, hasNext) {
   );
 }
 
-const reportChartMode = { drinks: "table", food: "table", payment: "table" };
+const reportChartMode = {
+  categories: "table",
+  drinks: "table",
+  food: "table",
+  payment: "table",
+};
+const reportSort = {};
+
+function sortReportChart(key, field) {
+  const previous = reportSort[key];
+  reportSort[key] = {
+    field,
+    direction:
+      previous?.field === field
+        ? -previous.direction
+        : field === "name"
+          ? 1
+          : -1,
+  };
+  replaceReportChart(key, '[data-report-sort="' + field + '"]');
+}
+
+function reportSortButton(key, field, label) {
+  const sort = reportSort[key];
+  const arrow =
+    sort?.field === field ? (sort.direction === 1 ? " ↑" : " ↓") : "";
+  return (
+    '<button type="button" class="report-sort-button" data-report-sort="' +
+    field +
+    '" onclick="sortReportChart(\'' +
+    key +
+    "','" +
+    field +
+    "')\">" +
+    label +
+    arrow +
+    "</button>"
+  );
+}
 
 function reportChart(key, title, rows, total) {
   const mode = reportChartMode[key];
   const payment = key === "payment";
+  const sort = reportSort[key];
+  if (sort)
+    rows = [...rows].sort(
+      (a, b) =>
+        sort.direction *
+        (sort.field === "name"
+          ? a.name.localeCompare(b.name, "uk")
+          : a[sort.field] - b[sort.field]),
+    );
+  const headings = [
+    ["name", "Назва"],
+    ["qty", "Кількість"],
+    ["amount", "Сума"],
+  ];
+  const sortControls = headings.map(([field, label]) =>
+    reportSortButton(key, field, label),
+  );
+  const headingsMarkup = headings
+    .map(([field], index) => {
+      const direction =
+        sort?.field === field
+          ? sort.direction === 1
+            ? "ascending"
+            : "descending"
+          : "none";
+      return (
+        '<th scope="col" aria-sort="' +
+        direction +
+        '">' +
+        sortControls[index] +
+        "</th>"
+      );
+    })
+    .join("");
   const icons = {
     table: '<path d="M3 5h18v14H3zM3 10h18M9 10v9"/>',
     bars: '<path d="M4 20v-8m8 8V4m8 16v-6"/>',
@@ -226,13 +298,17 @@ function reportChart(key, title, rows, total) {
     mode === "table"
       ? payment
         ? `<div class="metrics">${rows.map((r) => `<div class="metric"><span>${esc(r.name)}</span><b>${money(r.amount)}</b><small>${r.qty} оплат</small></div>`).join("")}</div>`
-        : tableReport("", rows, total)
+        : tableReport("", rows, total, headingsMarkup)
       : (mode === "pie" ? livePie : liveBars)(values, payment);
-  return `<section class="live-card report-chart" data-report-chart="${key}"><div class="live-chart-heading"><h3>${title}</h3><div class="report-chart-modes" role="group" aria-label="${title} · вигляд">${controls}</div></div>${body}</section>`;
+  return `<section class="live-card report-chart" data-report-chart="${key}"><div class="live-chart-heading"><h3>${title}</h3><div class="report-chart-modes" role="group" aria-label="${title} · вигляд">${controls}</div></div>${mode !== "table" || payment ? `<div class="report-sort-controls" aria-label="Сортування">${sortControls.join("")}</div>` : ""}${body}</section>`;
 }
 
 function selectReportChart(key, mode) {
   reportChartMode[key] = mode;
+  replaceReportChart(key, '[aria-pressed="true"]');
+}
+
+function replaceReportChart(key, focusSelector) {
   if (!statsCurrent) return;
   const card = document.querySelector(`[data-report-chart="${key}"]`);
   if (!card) return;
@@ -242,14 +318,12 @@ function selectReportChart(key, mode) {
     `[data-report-chart="${key}"]`,
   );
   card.replaceWith(replacement);
-  replacement
-    .querySelector('[aria-pressed="true"]')
-    ?.focus({ preventScroll: true });
+  replacement.querySelector(focusSelector)?.focus({ preventScroll: true });
 }
 
 function reportMarkup(r) {
   let group = (title, metrics, css = "") =>
-    `<section class="report-group ${css}"><h3>${title}</h3><div class="metrics">${metrics.map(([name, value, hint, expenseId]) => (value && typeof value === "object" ? `<div class="metric balance-metric"><span>${esc(name)}</span><div class="balance-values"><div><span>Уся каса</span><b>${money(value.gross)}</b></div><div><span>Після витрат</span><b>${money(value.net)}</b></div></div></div>` : expenseId ? `<button type="button" class="metric report-expense" data-expense="${esc(expenseId)}" data-session="${r.session_id ?? ""}" onclick="editReportExpense(this)"><span>${esc(name)}</span><b>${value}</b></button>` : `<div class="metric"><span>${esc(name)}</span><b>${value}</b>${hint ? `<small>${hint}</small>` : ""}</div>`)).join("")}</div></section>`;
+    `<section class="report-group ${css}"><h3>${title}</h3><div class="metrics">${metrics.map(([name, value, hint, expenseId]) => (value && typeof value === "object" ? `<div class="metric balance-metric"><span>${esc(name)}</span><div class="balance-values"><div><span>Уся каса</span><b>${money(value.gross)}</b></div><div><span>Після витрат</span><b>${money(value.net)}</b></div></div></div>` : hint === "max-check" ? `<button type="button" class="metric report-check" onclick="showLargestCheck()"><span>${esc(name)}</span><b>${value}</b></button>` : expenseId ? `<button type="button" class="metric report-expense" data-expense="${esc(expenseId)}" data-session="${r.session_id ?? ""}" onclick="editReportExpense(this)"><span>${esc(name)}</span><b>${value}</b></button>` : `<div class="metric"><span>${esc(name)}</span><b>${value}</b>${hint ? `<small>${hint}</small>` : ""}</div>`)).join("")}</div></section>`;
   return `<section id="reportDocument" class="report-document"><h2>${esc(r.title)}</h2>${group("Гроші", [["Їжа", money(r.calculator_expenses ?? r.expenses ?? 0)], ...(r.expense_details || []).map((e) => [e.note || "Додаткові витрати", money(e.cost), "", e.id]), ["Усього витрачено", money(r.expenses || 0)], ["Виручка після витрат", { gross: r.revenue, net: r.revenue - (r.expenses || 0) }]], "report-finances" + (r.revenue - (r.expenses || 0) < 0 ? " report-negative" : ""))}<button class="expense-add" onclick="additionalExpenseDialog(${Number.isInteger(r.session_id) ? r.session_id : "null"})">＋ Додаткові витрати</button>${reportChart("payment", "Оплата", [{ name: "Готівкою", amount: r.cash, qty: r.cash_count || 0 }, { name: "Карткою", amount: r.card, qty: r.card_count || 0 }, ...(r.unknown ? [{ name: "Невідомий тип", amount: r.unknown, qty: 0 }] : [])])}${group(
     "Замовлення та чеки",
     [
@@ -259,13 +333,39 @@ function reportMarkup(r) {
         "Найменший чек (без подарунків)",
         r.check_count === 0 ? "—" : money(r.min_check),
       ],
-      ["Найбільший чек", money(r.max_check)],
+      [
+        "Найбільший чек",
+        money(r.max_check),
+        r.max_check_order ? "max-check" : "",
+      ],
       [
         "Середній чек (без подарунків)",
         r.check_count === 0 ? "—" : money(r.avg_check),
       ],
     ],
-  )}<section class="report-group"><h3>Час роботи</h3><div class="report-times"><p>Перше замовлення: <b>${timeText(r.first_order)}</b></p><p>Останнє замовлення: <b>${timeText(r.last_order)}</b></p><p>Час між ними: <b>${durationText(r.duration_seconds)}</b></p></div></section>${tableReport("Продажі за категоріями", r.categories || [])}${reportChart("drinks", "Напої", r.drinks, r.drinks_amount)}${reportChart("food", "Їжа", r.food, r.food_amount)}${r.cancelled ? `<p>Скасовані позиції: ${money(r.cancelled)}</p>` : ""}<details class="report-explanation"><summary>Як рахується статистика</summary><p class="report-note">${esc(r.note)}</p></details></section>`;
+  )}<section class="report-group"><h3>Час роботи</h3><div class="report-times"><p>Перше замовлення: <b>${timeText(r.first_order)}</b></p><p>Останнє замовлення: <b>${timeText(r.last_order)}</b></p><p>Час між ними: <b>${durationText(r.duration_seconds)}</b></p></div></section>${reportChart("categories", "Продажі за категоріями", r.categories || [])}${reportChart("drinks", "Напої", r.drinks, r.drinks_amount)}${reportChart("food", "Їжа", r.food, r.food_amount)}${r.cancelled ? `<p>Скасовані позиції: ${money(r.cancelled)}</p>` : ""}<details class="report-explanation"><summary>Як рахується статистика</summary><p class="report-note">${esc(r.note)}</p></details></section>`;
+}
+
+function showLargestCheck() {
+  const check = statsCurrent?.max_check_order;
+  if (!check) return;
+  closeOrderDialog(true);
+  const box = document.createElement("div");
+  box.id = "orderDialog";
+  box.className = "order-dialog";
+  box.innerHTML =
+    '<section class="order-dialog-card" role="dialog" aria-modal="true" aria-label="Найбільший чек"><h2>Найбільший чек</h2><p><strong>' +
+    esc(check.guest || "Гість") +
+    "</strong> · " +
+    money(statsCurrent.max_check) +
+    "</p><ul>" +
+    check.items
+      .map((item) => "<li>" + item.qty + " × " + esc(item.name) + "</li>")
+      .join("") +
+    '</ul><button type="button" onclick="closeOrderDialog()">Закрити</button></section>';
+  document.body.appendChild(box);
+  openOrderDialog(box);
+  box.querySelector("button").focus();
 }
 
 function editReportExpense(button) {

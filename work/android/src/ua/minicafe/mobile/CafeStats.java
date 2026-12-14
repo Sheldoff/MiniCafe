@@ -51,6 +51,7 @@ public final class CafeStats {
         food = new TreeMap<>(),
         categories = new TreeMap<>();
     long drinksAmount = 0, foodAmount = 0;
+    JSONObject largest = null;
     for (int n = 0; n < all.length(); n++) {
       JSONObject o = all.getJSONObject(n);
       if (o.optBoolean("stats_cleared") || o.optBoolean("payment_pending")) continue;
@@ -66,7 +67,17 @@ public final class CafeStats {
         checkCount++;
         checkRevenue += amount;
       }
-      max = Math.max(max, amount);
+      if (largest == null || amount > max) {
+        max = amount;
+        JSONArray items = new JSONArray();
+        JSONArray source = o.getJSONArray("items");
+        for (int i = 0; i < source.length(); i++) {
+          JSONObject item = source.getJSONObject(i);
+          if (!"cancelled".equals(item.getString("status")))
+            items.put(new JSONObject().put("name", item.getString("name")).put("qty", item.getInt("qty")));
+        }
+        largest = new JSONObject().put("guest", o.optString("guest")).put("items", items);
+      }
       String created = o.getString("created");
       if (first.isEmpty() || created.compareTo(first) < 0) first = created;
       if (last.isEmpty() || created.compareTo(last) > 0) last = created;
@@ -195,6 +206,7 @@ public final class CafeStats {
         .put("check_count", checkCount)
         .put("min_check", checkCount == 0 ? 0 : min)
         .put("max_check", max)
+        .put("max_check_order", largest)
         .put("avg_check", checkCount == 0 ? 0 : Math.round((double) checkRevenue / checkCount))
         .put("first_order", first)
         .put("last_order", last)
@@ -312,7 +324,7 @@ public final class CafeStats {
     for(int n=0;n<chosen.length();n++){
       JSONObject o=chosen.getJSONObject(n);JSONArray lines=new JSONArray(),items=o.getJSONArray("items");
       for(int j=0;j<items.length();j++){JSONObject i=items.getJSONObject(j);lines.put(new JSONObject().put("name",i.getString("name")).put("qty",i.getInt("qty")).put("price",i.getLong("price")).put("route",i.getString("route")).put("destinations",CafeStore.itemDestinations(i)).put("status",i.getString("status")));}
-      events.put(new JSONObject().put("id",o.getInt("id")).put("created",o.getString("created")).put("guest",o.optString("guest")).put("session_number",o.opt("session_number")).put("payment",o.optJSONObject("payment")).put("cash_location",o.optString("cash_location","cash")).put("items",lines));
+      events.put(new JSONObject().put("id",o.getInt("id")).put("created",o.getString("created")).put("paid_at",o.optString("paid_at",o.getString("created"))).put("guest",o.optString("guest")).put("session_number",o.opt("session_number")).put("payment",o.optJSONObject("payment")).put("cash_location",o.optString("cash_location","cash")).put("items",lines));
     }
     return new JSONObject()
         .put("events",events)

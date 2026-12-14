@@ -53,7 +53,8 @@ function changeDueContent() {
 function selectPay(mode) {
   payMode = mode;
   mixedAuto = true;
-  document.querySelector("#received").value = "";
+  document.querySelector("#received").value =
+    mode === "cash" && cart.length ? (orderTotal() / 100).toFixed(2) : "";
   document.querySelector("#cardPaid").value =
     mode === "card" || mode === "mixed" ? (orderTotal() / 100).toFixed(2) : "";
   highlightPay();
@@ -61,21 +62,24 @@ function selectPay(mode) {
   if (mode !== "card") document.querySelector("#received").focus();
 }
 
+function focusCardPayment() {
+  if (payMode !== "cash" || !cart.length || giftOrder || paidCheckout) return;
+  selectPay("card");
+}
+
 function paymentEdited(which) {
-  if (which === "cash") hideCashSuggestions();
-  let cashInput = document.querySelector("#received"),
-    cardInput = document.querySelector("#cardPaid");
-  if (which === "cash" && !cashInput.value.trim()) {
-    mixedAuto = true;
-    cardInput.value = (orderTotal() / 100).toFixed(2);
-  } else if (which === "cash" && mixedAuto) {
-    let cash = moneyCents(cashInput);
-    cardInput.value = (Math.max(0, orderTotal() - (cash || 0)) / 100).toFixed(
-      2,
-    );
-  }
-  if (which === "card") mixedAuto = false;
-  payMode = "mixed";
+  const cashInput = document.querySelector("#received");
+  const cardInput = document.querySelector("#cardPaid");
+  if (which === "cash") {
+    hideCashSuggestions();
+    if (payMode === "cash") mixedAuto = false;
+    else if (mixedAuto) {
+      const cash = moneyCents(cashInput);
+      if (cash !== null)
+        cardInput.value = (Math.max(0, orderTotal() - cash) / 100).toFixed(2);
+    }
+  } else mixedAuto = false;
+  if (payMode !== "cash" || which === "card") payMode = "mixed";
   highlightPay();
   changeDue();
 }

@@ -40,7 +40,7 @@ function step(i, d) {
 }
 
 function cash() {
-  payMode = "mixed";
+  payMode = "cash";
   mixedAuto = true;
   document.querySelector("#main").innerHTML =
     `<div class="cash-switch"><button onclick="returnToCashMenu()">Меню</button><button id="cartTab" onclick="showCashPanel(true)">Замовлення</button></div><div class="grid cash-grid"><section class="panel menu-panel"><div id="categories" class="chips"></div><div id="tiles"></div><div id="menuPages"></div></section><section class="panel cart-panel"><div class="cash-guest-row"><div class="guest-name-entry" onfocusout="closeVisitorSuggestions(event)"><input class="guest-name-field" id="guest" autocomplete="off" onfocus="showVisitorSuggestions()" onclick="if(document.querySelector('#visitorSuggestions').hidden)showVisitorSuggestions()" oninput="showVisitorSuggestions()" aria-label="Ім’я гостя" maxlength="100" placeholder="Ім’я гостя"><div id="visitorSuggestions" class="category-suggestions" onpointerdown="event.preventDefault()" hidden></div></div><output id="checkoutSessionNumber" hidden></output></div><div id="pendingCheckoutList" hidden></div><div id="cart"></div><div class="total" data-gift-hold><span id="totalLabel">Разом</span><b id="sum"></b></div><div class="payment-box"><div class="pay-fields"><div class="cash-tender-field" onfocusout="closeCashSuggestions(event)"><label>Готівкою, грн<input data-money id="received" role="combobox" aria-controls="cashSuggestions" aria-expanded="false" autocomplete="off" inputmode="decimal" placeholder="0,00" onfocus="showCashSuggestions()" onclick="showCashSuggestions()" oninput="paymentEdited('cash')"></label><span id="cashSuggestions" role="listbox" aria-label="Номінали готівки" class="category-suggestions" onpointerdown="event.preventDefault()" hidden>${[20, 50, 100, 200, 500, 1000].map((amount) => `<button type="button" id="cashSuggestion${amount}" role="option" aria-selected="false" tabindex="-1" onclick="chooseCashSuggestion(${amount})">${amount}</button>`).join("")}</span></div><label>Карткою, грн<input data-money id="cardPaid" inputmode="decimal" placeholder="0,00" oninput="paymentEdited('card')"></label></div><div class="checkout-summary"><div class="paid-line"><span>Внесено разом</span><b id="paidSum">0,00 ₴</b></div><div id="change" role="status" aria-live="polite">До сплати: —</div></div></div><div class="checkout-send-row"><button id="send" class="primary" onclick="send(undefined, false, this)">Закінчити замовлення</button><button id="dispatchCheckout" class="primary" type="button" aria-label="На видачу" onclick="send(undefined, true, this)">На видачу</button></div><section class="card-payment-history" aria-labelledby="cardPaymentHistoryTitle"><h3 id="cardPaymentHistoryTitle">Історія оплат карткою</h3><div id="cardPaymentHistory" aria-live="polite"></div></section></section></div>`;
@@ -142,6 +142,12 @@ function drawCartContent() {
   }
   document.querySelector("#received").disabled = giftOrder;
   document.querySelector("#cardPaid").disabled = giftOrder;
+  if (!giftOrder && !paidCheckout && payMode === "cash" && mixedAuto) {
+    document.querySelector("#received").value = cart.length
+      ? (orderTotal() / 100).toFixed(2)
+      : "";
+    document.querySelector("#cardPaid").value = "";
+  }
   if (payMode === "card") {
     document.querySelector("#cardPaid").value = (orderTotal() / 100).toFixed(2);
     document.querySelector("#received").value = "";
@@ -357,7 +363,7 @@ function resetCashOrder() {
     ? window.crypto.randomUUID()
     : String(Date.now()) + "-" + Math.random().toString(36).slice(2);
   if (view !== "cash") return;
-  payMode = "mixed";
+  payMode = "cash";
   mixedAuto = true;
   document.querySelector("#guest").value = "";
   document.querySelector("#received").value = "";
