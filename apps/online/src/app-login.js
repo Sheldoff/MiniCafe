@@ -5,6 +5,7 @@ import {
   random,
   cookie,
   timestamp,
+  STAFF_SESSION_SECONDS,
   validOrigin,
   rateLimit,
   secureJson as json,
@@ -139,7 +140,7 @@ export async function appLogin(request, env) {
         user.id,
         user.name,
         csrf,
-        timestamp() + 604800,
+        timestamp() + STAFF_SESSION_SECONDS,
       ),
       env.DB.prepare(
         "INSERT INTO session_phone SELECT ?,phone FROM session_phone WHERE token_hash=?",
@@ -151,7 +152,7 @@ export async function appLogin(request, env) {
         .run();
       return json({ error: "Доступ відкликано" }, 403);
     }
-    return json({ session, expires_in: 604800 });
+    return json({ session, expires_in: STAFF_SESSION_SECONDS });
   }
   return json({ error: "Метод не підтримується" }, 405);
 }

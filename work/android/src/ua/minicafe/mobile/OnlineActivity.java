@@ -160,7 +160,8 @@ public class OnlineActivity extends Activity {
                             ORIGIN,
                             "__Host-minicafe_session="
                                 + token
-                                + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800",
+                                + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="
+                                + response.optLong("expires_in", 604800),
                             ok -> {
                               if (ok) {
                                 cookies.flush();

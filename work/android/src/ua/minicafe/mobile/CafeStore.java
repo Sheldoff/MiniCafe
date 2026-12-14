@@ -520,7 +520,7 @@ public final class CafeStore {
   private static void validateCashStock(JSONObject p, JSONArray rows) throws Exception {
     if (p.has("stock_overrides")) {
       JSONObject overrides = p.getJSONObject("stock_overrides");
-      if (!p.isNull("stock") || p.has("stock_by_cash") || overrides.length() > 51)
+      if (p.has("stock_by_cash") || overrides.length() > 51)
         throw new IllegalArgumentException("Некоректний залишок каси");
       for (Iterator<String> keys = overrides.keys(); keys.hasNext(); ) {
         String id = keys.next();
@@ -559,7 +559,7 @@ public final class CafeStore {
       List<String> active = cashIds(rows);
       for (Iterator<String> keys = overrides.keys(); keys.hasNext(); )
         if (!active.contains(keys.next())) keys.remove();
-      if (!p.isNull("stock") || overrides.length() == 0) p.remove("stock_overrides");
+      if (overrides.length() == 0) p.remove("stock_overrides");
     }
     JSONObject old = p.optJSONObject("stock_by_cash");
     if (old == null) return;
@@ -1878,12 +1878,12 @@ public final class CafeStore {
           for (Iterator<String> keys = allocation.keys(); keys.hasNext(); )
             total += allocation.getLong(keys.next());
           product.put("stock", total);
-        } else if (product.isNull("stock")) {
+        } else if (product.isNull("stock") || ids.size() > 1
+                   || product.optJSONObject("stock_overrides") != null) {
           JSONObject overrides = product.optJSONObject("stock_overrides");
           if (overrides == null) overrides = new JSONObject();
           product.put("stock_overrides", overrides.put(cash, count));
-        } else if (ids.size() == 1) product.put("stock", count);
-        else throw new IllegalArgumentException("Спочатку розподіліть залишок між касами в меню");
+        } else product.put("stock", count);
         validateCashStock(product, locations);
       }
     } else if (path.equals("/api/product")) {
@@ -1924,11 +1924,11 @@ public final class CafeStore {
           p.put("stock", stock);
         }
       }
-      if (!p.isNull("stock")) p.remove("stock_overrides");
       if (d.has("stock_by_cash")) {
         if (d.isNull("stock_by_cash")) p.remove("stock_by_cash");
         else {
           p.put("stock_by_cash", new JSONObject(d.getJSONObject("stock_by_cash").toString()));
+          p.remove("stock_overrides");
           validateCashStock(
               p,
               work.optJSONArray("locations") == null

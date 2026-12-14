@@ -11,6 +11,10 @@
   gap: 16px;
   margin-bottom: 18px;
 }
+.stats-heading {
+  width: 100%;
+  text-align: center;
+}
 .stats-heading h2 {
   font-size: 26px;
   letter-spacing: -0.6px;
@@ -579,7 +583,7 @@
 #desktopBack {
   justify-content: center;
   padding: 0;
-  width: 40px;
+  width: 46px;
 }
 #statisticsContent .report-actions {
   margin-top: 16px;
@@ -624,4 +628,58 @@
   text-align: start;
   border-color: transparent;
   background: transparent;
+}
+
+.report-chart {
+  margin-block: 12px;
+}
+.report-chart-modes {
+  display: flex;
+  gap: 4px;
+}
+.report-chart-modes [aria-pressed="true"] {
+  color: var(--surface, #fff);
+  background: var(--accent);
+}
+.report-expense {
+  text-align: inherit;
+  touch-action: pan-y;
+}
+.visitor-orders {
+  max-height: min(45vh, 380px);
+  overflow: auto;
+  margin-block: 8px;
+}
+.visitor-orders details {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.visitor-orders summary {
+  cursor: pointer;
+}
+.visitor-orders summary strong {
+  margin-inline-start: 8px;
+}
+
+.session-curve-controls {
+  margin-top: 12px;
+}
+.session-curve-controls select {
+  max-width: 100%;
+}
+.session-curve-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  list-style: none;
+  padding: 0;
+}
+.session-curve-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.session-curve-legend i {
+  width: 20px;
+  height: 3px;
 }

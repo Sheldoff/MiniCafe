@@ -4,6 +4,7 @@ import { claimPhone } from "./phone.js";
 
 const DAY = 86400,
   encoder = new TextEncoder();
+export const STAFF_SESSION_SECONDS = 180 * DAY;
 const keys = createRemoteJWKSet(
   new URL("https://oauth.telegram.org/.well-known/jwks.json"),
   { cacheMaxAge: 3600000, cooldownDuration: 30000, timeoutDuration: 5000 },
@@ -35,7 +36,7 @@ export function cookie(request, name) {
     .find((x) => x.startsWith(name + "="));
   return raw?.slice(name.length + 1) || "";
 }
-export function sessionCookie(value, age = 7 * DAY) {
+export function sessionCookie(value, age = STAFF_SESSION_SECONDS) {
   return `__Host-minicafe_session=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${age}`;
 }
 const flowCookie = (value, age = 600) =>
@@ -463,7 +464,7 @@ export async function authRoutes(request, env) {
           id,
           name,
           csrf,
-          timestamp() + 7 * DAY,
+          timestamp() + STAFF_SESSION_SECONDS,
         ),
       ];
       if (access.phone)

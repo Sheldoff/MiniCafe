@@ -157,14 +157,26 @@ async function handle(request, env, ctx) {
   const user = await identity(request, env);
   if (!user)
     return json({ error: "Потрібен вхід працівника через Telegram" }, 401);
+  if (path === "live-staff" && request.method === "GET") {
+    const presence = await env.LIVE_ORDERS.getByName("staff").fetch("https://live-orders/presence");
+    return json(await presence.json());
+  }
   if (path === "live-orders" && request.method === "GET") {
     if (!canRead(user.role, "state") || !validOrigin(request))
       return json({ error: "Недостатньо прав" }, 403);
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return json({ error: "Потрібне з’єднання WebSocket" }, 426);
-    return env.LIVE_ORDERS.getByName("staff").fetch("https://live-orders/connect", {
+    const endpoint = new URL("https://live-orders/connect");
+    const device = url.searchParams.get("device") || "";
+    if (/^[a-f0-9-]{36}$/.test(device)) endpoint.searchParams.set("device", device);
+    const agent = request.headers.get("User-Agent") || "";
+    const kind = /ipad|tablet|android(?!.*mobile)/i.test(agent)
+      ? "tablet"
+      : /iphone|mobile|android/i.test(agent) ? "phone" : "desktop";
+    return env.LIVE_ORDERS.getByName("staff").fetch(endpoint, {
       headers: {
         Upgrade: "websocket",
+        "X-Device-Kind": kind,
         "X-Session-Hash": await hash(cookie(request, "__Host-minicafe_session")),
       },
     });
@@ -291,6 +303,35 @@ async function handle(request, env, ctx) {
     return json({ ok: true });
   }
   if (request.method === "GET") {
+    if (path === "visitor/details") {
+      const name = (url.searchParams.get("name") || "").trim();
+      if (!name || name.length > 100) fail("Некоректне ім’я");
+      const meta = await env.DB.prepare("SELECT data FROM metadata WHERE id=1").first();
+      const stored = await loadVisitorDirectory(env.DB, JSON.parse(meta.data));
+      const visitor = stored.find((row) => row.name === name);
+      if (!visitor) return json({ error: "Відвідувача не знайдено" }, 404);
+      const { results } = await env.DB.prepare(
+        `SELECT data FROM orders
+         WHERE coalesce(json_extract(data,'$.visitor_name'),json_extract(data,'$.guest')) IN (SELECT value FROM json_each(?))
+         AND coalesce(json_extract(data,'$.payment_pending'),0)=0
+         ORDER BY id DESC LIMIT 51`,
+      ).bind(JSON.stringify([name, ...(visitor.history_names || [])])).all();
+      return json({
+        orders: results.slice(0,50).map(({data}) => {
+          const order = JSON.parse(data);
+          return {
+            created: order.created,
+            number: order.session_number,
+            cash: order.cash_location || "cash",
+            gift: !!order.gift,
+            payment: order.payment || null,
+            items: order.items.filter((item) => item.status !== "cancelled").map(({name, qty}) => ({name, qty})),
+          };
+        }),
+        more: results.length > 50,
+      });
+    }
+
     if (path === "transactions") {
       const before = url.searchParams.has("before")
         ? Number(url.searchParams.get("before"))

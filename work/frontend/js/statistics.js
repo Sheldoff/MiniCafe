@@ -197,14 +197,60 @@ async function historyCompact() {
 
 function renderHistoryCompact(orders, total, hasNext) {
   replaceStatistics(
-    `<div class="stats-history-heading"><h3>Історія замовлень</h3><span>${total} усього</span></div><div class="history-compact">${orders.length ? orders.map((o) => `<details class="history-record" data-history-order="${o.id}"><summary><span class="history-id">#${o.session_number ?? o.id}</span><span class="grow"><b>${esc(o.guest || "Гість")}${o.gift ? " · 🎁" : ""}</b><small>${new Date(o.created.replace(" ", "T") + "Z").toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small></span><b>${money(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</b></summary><div class="history-body">${o.payment ? `<p class="tiny">Готівка: ${money(o.payment.cash_amount)} · Картка: ${money(o.payment.card_amount)} · Решта: ${money(o.payment.change)}</p>` : '<p class="tiny">Тип оплати до оновлення не записувався</p>'}${o.comment ? `<div class="order-note">${esc(o.comment)}</div>` : ""}${o.items.map((i) => `<div class="history-item"><span class="grow">${i.qty} × ${esc(i.name)}<small>${i.route === "bar" ? "Напій" : "Їжа"} · ${labels[i.status]}${i.note ? " · " + esc(i.note) : ""}</small></span><b>${money(i.price * i.qty)}</b>${!["delivered", "cancelled"].includes(i.status) ? `<button class="remove" onclick="cancelItem(${i.id})">Скасувати</button>` : `<button class="tiny" onclick="setItemStatus(${i.id},'new')">Повернути</button>`}</div>`).join("")}</div></details>`).join("") : '<div class="panel">За цей період замовлень немає</div>'}</div><div class="row page-controls" role="navigation" aria-label="Сторінки історії"><button onclick="historyPage--;historyCompact()" ${historyPage === 0 ? "disabled" : ""}>← Назад</button><span>Сторінка ${historyPage + 1} · Усього ${total}</span><button onclick="historyPage++;historyCompact()" ${hasNext ? "" : "disabled"}>Далі →</button></div>`,
+    `<div class="stats-history-heading"><h3>Історія замовлень</h3><span>${total} усього</span></div><div class="history-compact">${orders.length ? orders.map((o) => `<details class="history-record" data-history-order="${o.id}"><summary><span class="grow"><b>${esc(o.guest || "Гість")} #${o.session_number ?? o.id}${o.gift ? " · 🎁" : ""}</b><small>${new Date(o.created.replace(" ", "T") + "Z").toLocaleString("uk-UA", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small></span><b>${money(o.items.reduce((s, i) => s + i.price * i.qty, 0))}</b></summary><div class="history-body">${o.payment ? `<p class="tiny">Готівка: ${money(o.payment.cash_amount)} · Картка: ${money(o.payment.card_amount)} · Решта: ${money(o.payment.change)}</p>` : '<p class="tiny">Тип оплати до оновлення не записувався</p>'}${o.comment ? `<div class="order-note">${esc(o.comment)}</div>` : ""}${o.items.map((i) => `<div class="history-item"><span class="grow">${i.qty} × ${esc(i.name)}<small>${i.route === "bar" ? "Напій" : "Їжа"} · ${labels[i.status]}${i.note ? " · " + esc(i.note) : ""}</small></span><b>${money(i.price * i.qty)}</b>${!["delivered", "cancelled"].includes(i.status) ? `<button class="remove" onclick="cancelItem(${i.id})">Скасувати</button>` : `<button class="tiny" onclick="setItemStatus(${i.id},'new')">Повернути</button>`}</div>`).join("")}</div></details>`).join("") : '<div class="panel">За цей період замовлень немає</div>'}</div><div class="row page-controls" role="navigation" aria-label="Сторінки історії"><button onclick="historyPage--;historyCompact()" ${historyPage === 0 ? "disabled" : ""}>← Назад</button><span>Сторінка ${historyPage + 1} · Усього ${total}</span><button onclick="historyPage++;historyCompact()" ${hasNext ? "" : "disabled"}>Далі →</button></div>`,
   );
+}
+
+const reportChartMode = { drinks: "table", food: "table", payment: "table" };
+
+function reportChart(key, title, rows, total) {
+  const mode = reportChartMode[key];
+  const payment = key === "payment";
+  const icons = {
+    table: '<path d="M3 5h18v14H3zM3 10h18M9 10v9"/>',
+    bars: '<path d="M4 20v-8m8 8V4m8 16v-6"/>',
+    pie: '<path d="M12 3v9h9A9 9 0 1 1 12 3Zm3 0a9 9 0 0 1 6 6h-6Z"/>',
+  };
+  const labels = { table: "Таблиця", bars: "Смуги", pie: "Кругова діаграма" };
+  const controls = Object.entries(icons)
+    .map(
+      ([id, icon]) =>
+        `<button type="button" class="chart-mode" aria-label="${labels[id]}" title="${labels[id]}" aria-pressed="${id === mode}" onclick="selectReportChart('${key}','${id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${icon}</svg></button>`,
+    )
+    .join("");
+  const values = rows.map((r) => ({
+    name: r.name,
+    value: payment ? r.amount : r.qty,
+  }));
+  const body =
+    mode === "table"
+      ? payment
+        ? `<div class="metrics">${rows.map((r) => `<div class="metric"><span>${esc(r.name)}</span><b>${money(r.amount)}</b><small>${r.qty} оплат</small></div>`).join("")}</div>`
+        : tableReport("", rows, total)
+      : (mode === "pie" ? livePie : liveBars)(values, payment);
+  return `<section class="live-card report-chart" data-report-chart="${key}"><div class="live-chart-heading"><h3>${title}</h3><div class="report-chart-modes" role="group" aria-label="${title} · вигляд">${controls}</div></div>${body}</section>`;
+}
+
+function selectReportChart(key, mode) {
+  reportChartMode[key] = mode;
+  if (!statsCurrent) return;
+  const card = document.querySelector(`[data-report-chart="${key}"]`);
+  if (!card) return;
+  const fragment = document.createElement("template");
+  fragment.innerHTML = reportMarkup(statsCurrent);
+  const replacement = fragment.content.querySelector(
+    `[data-report-chart="${key}"]`,
+  );
+  card.replaceWith(replacement);
+  replacement
+    .querySelector('[aria-pressed="true"]')
+    ?.focus({ preventScroll: true });
 }
 
 function reportMarkup(r) {
   let group = (title, metrics, css = "") =>
-    `<section class="report-group ${css}"><h3>${title}</h3><div class="metrics">${metrics.map(([name, value, hint]) => (value && typeof value === "object" ? `<div class="metric balance-metric"><span>${esc(name)}</span><div class="balance-values"><div><span>Уся каса</span><b>${money(value.gross)}</b></div><div><span>Після витрат</span><b>${money(value.net)}</b></div></div></div>` : `<div class="metric"><span>${esc(name)}</span><b>${value}</b>${hint ? `<small>${hint}</small>` : ""}</div>`)).join("")}</div></section>`;
-  return `<section id="reportDocument" class="report-document"><h2>${esc(r.title)}</h2>${group("Гроші", [["Їжа", money(r.calculator_expenses ?? r.expenses ?? 0)], ...(r.expense_groups || r.expense_details || []).map((e) => [e.note || "Додаткові витрати", money(e.cost)]), ["Усього витрачено", money(r.expenses || 0)], ["Виручка після витрат", { gross: r.revenue, net: r.revenue - (r.expenses || 0) }]], "report-finances" + (r.revenue - (r.expenses || 0) < 0 ? " report-negative" : ""))}<button class="expense-add" onclick="additionalExpenseDialog(${Number.isInteger(r.session_id) ? r.session_id : "null"})">＋ Додаткові витрати</button>${group("Оплата", [["Готівкою", money(r.cash), "Оплат: " + (r.cash_count || 0)], ["Карткою", money(r.card), "Оплат: " + (r.card_count || 0)], ...(r.unknown ? [["Невідомий тип", money(r.unknown)]] : [])])}${group(
+    `<section class="report-group ${css}"><h3>${title}</h3><div class="metrics">${metrics.map(([name, value, hint, expenseId]) => (value && typeof value === "object" ? `<div class="metric balance-metric"><span>${esc(name)}</span><div class="balance-values"><div><span>Уся каса</span><b>${money(value.gross)}</b></div><div><span>Після витрат</span><b>${money(value.net)}</b></div></div></div>` : expenseId ? `<button type="button" class="metric report-expense" data-expense="${esc(expenseId)}" data-session="${r.session_id ?? ""}" onclick="editReportExpense(this)"><span>${esc(name)}</span><b>${value}</b></button>` : `<div class="metric"><span>${esc(name)}</span><b>${value}</b>${hint ? `<small>${hint}</small>` : ""}</div>`)).join("")}</div></section>`;
+  return `<section id="reportDocument" class="report-document"><h2>${esc(r.title)}</h2>${group("Гроші", [["Їжа", money(r.calculator_expenses ?? r.expenses ?? 0)], ...(r.expense_details || []).map((e) => [e.note || "Додаткові витрати", money(e.cost), "", e.id]), ["Усього витрачено", money(r.expenses || 0)], ["Виручка після витрат", { gross: r.revenue, net: r.revenue - (r.expenses || 0) }]], "report-finances" + (r.revenue - (r.expenses || 0) < 0 ? " report-negative" : ""))}<button class="expense-add" onclick="additionalExpenseDialog(${Number.isInteger(r.session_id) ? r.session_id : "null"})">＋ Додаткові витрати</button>${reportChart("payment", "Оплата", [{ name: "Готівкою", amount: r.cash, qty: r.cash_count || 0 }, { name: "Карткою", amount: r.card, qty: r.card_count || 0 }, ...(r.unknown ? [{ name: "Невідомий тип", amount: r.unknown, qty: 0 }] : [])])}${group(
     "Замовлення та чеки",
     [
       ["Усього замовлень", r.order_count],
@@ -219,8 +265,43 @@ function reportMarkup(r) {
         r.check_count === 0 ? "—" : money(r.avg_check),
       ],
     ],
-  )}<section class="report-group"><h3>Час роботи</h3><div class="report-times"><p>Перше замовлення: <b>${timeText(r.first_order)}</b></p><p>Останнє замовлення: <b>${timeText(r.last_order)}</b></p><p>Час між ними: <b>${durationText(r.duration_seconds)}</b></p></div></section>${tableReport("Продажі за категоріями", r.categories || [])}${tableReport("Кожен напій", r.drinks, r.drinks_amount)}${tableReport("Їжа", r.food, r.food_amount)}${r.cancelled ? `<p>Скасовані позиції: ${money(r.cancelled)}</p>` : ""}<details class="report-explanation"><summary>Як рахується статистика</summary><p class="report-note">${esc(r.note)}</p></details></section>`;
+  )}<section class="report-group"><h3>Час роботи</h3><div class="report-times"><p>Перше замовлення: <b>${timeText(r.first_order)}</b></p><p>Останнє замовлення: <b>${timeText(r.last_order)}</b></p><p>Час між ними: <b>${durationText(r.duration_seconds)}</b></p></div></section>${tableReport("Продажі за категоріями", r.categories || [])}${reportChart("drinks", "Напої", r.drinks, r.drinks_amount)}${reportChart("food", "Їжа", r.food, r.food_amount)}${r.cancelled ? `<p>Скасовані позиції: ${money(r.cancelled)}</p>` : ""}<details class="report-explanation"><summary>Як рахується статистика</summary><p class="report-note">${esc(r.note)}</p></details></section>`;
 }
+
+function editReportExpense(button) {
+  if (document.querySelector("#orderDialog")) return;
+  additionalExpenseDialog(
+    Number(button.dataset.session) || null,
+    button.dataset.expense,
+  );
+}
+
+document.addEventListener("pointerdown", (event) => {
+  const button = event.target.closest?.(".report-expense");
+  if (!button || event.button !== 0 || !event.isPrimary) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+    if (button.isConnected) editReportExpense(button);
+  }, 500);
+  const cancel = () => {
+    clearTimeout(timer);
+    controller.abort();
+  };
+  for (const type of ["pointerup", "pointercancel"])
+    document.addEventListener(type, cancel, { signal: controller.signal });
+  document.addEventListener(
+    "pointermove",
+    (move) => {
+      if (
+        Math.hypot(move.clientX - event.clientX, move.clientY - event.clientY) >
+        12
+      )
+        cancel();
+    },
+    { signal: controller.signal },
+  );
+});
 
 async function endSession() {
   if (
@@ -499,17 +580,42 @@ function renderVisitorDirectory() {
   content.setAttribute("aria-busy", "false");
 }
 
-function visitorDetails(name) {
+async function visitorDetails(name) {
   const visitor = (data.visitors || []).find((row) => row.name === name);
   if (!visitor) return;
   closeOrderDialog(true);
   const box = document.createElement("div");
   box.id = "orderDialog";
   box.className = "order-dialog";
-  box.innerHTML = `<section class="order-dialog-card" role="dialog" aria-modal="true" aria-label="Деталі відвідувача"><h2>${esc(visitor.name)}</h2><p>Загальна сума покупок <strong>${money(visitor.spent)}</strong></p><button type="button" onclick="closeOrderDialog()">Закрити</button></section>`;
+  box.innerHTML = `<section class="order-dialog-card" role="dialog" aria-modal="true" aria-label="Деталі відвідувача"><h2>${esc(visitor.name)}</h2><p>Загальна сума покупок <strong>${money(visitor.spent)}</strong></p><div class="visitor-order-details" aria-live="polite"></div><button type="button" onclick="closeOrderDialog()">Закрити</button></section>`;
   document.body.appendChild(box);
   openOrderDialog(box);
   box.querySelector("button").focus();
+  if (!window.CafeCloud) return;
+  const body = box.querySelector(".visitor-order-details");
+  body.textContent = "Завантаження покупок…";
+  try {
+    const response = await fetch(
+      "/api/visitor/details?" + new URLSearchParams({ name }),
+      { headers: auth, cache: "no-store" },
+    );
+    const detail = await response.json();
+    if (!response.ok) throw Error(detail.error);
+    body.innerHTML = detail.orders.length
+      ? `<h3>Збережені замовлення</h3><div class="visitor-orders">${detail.orders
+          .map((o) => {
+            const date = new Date(
+              o.created.replace(" ", "T") + "Z",
+            ).toLocaleString("uk-UA");
+            return `<details><summary><span>${esc(date)}${o.number ? " · #" + o.number : ""}</span><strong>${o.gift ? "Подарунок" : o.payment ? money(o.payment.total) : "—"}</strong></summary><small>${esc(locationInfo(o.cash)?.name || "Каса")}</small><ul>${o.items.map((i) => `<li>${i.qty} × ${esc(i.name)}</li>`).join("")}</ul>${o.payment ? `<small>Готівкою ${money(o.payment.cash_amount)} · Карткою ${money(o.payment.card_amount)}</small>` : ""}</details>`;
+          })
+          .join(
+            "",
+          )}</div>${detail.more ? "<small>Показано останні 50 замовлень</small>" : ""}`
+      : "<p>Збережених замовлень немає</p>";
+  } catch (e) {
+    body.textContent = e.message || "Не вдалося завантажити покупки";
+  }
 }
 
 function renameVisitor(name = "") {
