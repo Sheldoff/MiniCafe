@@ -8,14 +8,16 @@ export class LiveOrders {
   }
 
   async fetch(request) {
-    if (new URL(request.url).pathname === "/presence") {
+    const url = new URL(request.url);
+    if (url.pathname === "/presence") {
+      const grouped = url.searchParams.has("grouped");
       const devices = new Map();
       const network = request.headers.get("X-Presence-Network");
       await Promise.all(
         this.state.getWebSockets().map(async (socket) => {
           if (socket.readyState !== 1) return;
           const entry = socket.deserializeAttachment();
-          if (network && entry?.network !== network) return;
+          if (!grouped && network && entry?.network !== network) return;
           const user = await identityByHash(entry?.session || entry, this.env);
           if (!user) return;
           const name =
@@ -23,13 +25,23 @@ export class LiveOrders {
             /^(алік|алик|alik)$/i.test(user.name.split(/\s+/)[0])
               ? "Алік"
               : user.name;
-          devices.set(user.id + ":" + (entry?.device || entry), {
-            name,
-            kind: entry?.kind || "desktop",
+          const id = user.id + ":" + (entry?.device || entry);
+          devices.set(id, {
+            display: { name, kind: entry?.kind || "desktop" },
+            network: entry?.network || id,
           });
         }),
       );
-      return Response.json([...devices.values()].sort((a, b) => a.name.localeCompare(b.name, "uk")));
+      const sorted = [...devices.values()].sort((a, b) => a.display.name.localeCompare(b.display.name, "uk"));
+      if (!grouped) return Response.json(sorted.map(({ display }) => display));
+      const groups = new Map();
+      for (const entry of sorted) {
+        if (!groups.has(entry.network)) groups.set(entry.network, []);
+        groups.get(entry.network).push(entry.display);
+      }
+      return Response.json(
+        [...groups].sort(([a], [b]) => Number(b === network) - Number(a === network)).map(([, members]) => members),
+      );
     }
     if (request.method === "POST") {
       await Promise.allSettled(

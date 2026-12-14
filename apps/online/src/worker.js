@@ -176,8 +176,10 @@ async function handle(request, env, ctx) {
   if (!user)
     return json({ error: "Потрібен вхід працівника через Telegram" }, 401);
   if (path === "live-staff" && request.method === "GET") {
-    const presence = await env.LIVE_ORDERS.getByName("staff").fetch("https://live-orders/presence", {
-      headers: url.searchParams.has("network")
+    const endpoint = new URL("https://live-orders/presence");
+    if (url.searchParams.has("grouped")) endpoint.searchParams.set("grouped", "1");
+    const presence = await env.LIVE_ORDERS.getByName("staff").fetch(endpoint, {
+      headers: url.searchParams.has("network") || endpoint.searchParams.has("grouped")
         ? { "X-Presence-Network": await presenceNetwork(request) } : {},
     });
     return json(await presence.json());
