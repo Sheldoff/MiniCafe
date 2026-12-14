@@ -52,6 +52,8 @@ try {
   const staff = await api("live-staff", "4");
   assert.equal(staff.length, 3);
   assert.ok(staff.every(({kind}) => kind === "desktop"));
+  const grouped = await api("live-staff?grouped=1", "4");
+  assert.deepEqual(grouped, [staff]);
   const pong = once(cashier, "message", { signal: AbortSignal.timeout(5000) });
   cashier.send("ping");
   assert.equal(String((await pong)[0]), "pong");

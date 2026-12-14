@@ -29,17 +29,21 @@
     box.querySelector("button").focus();
     const list = box.querySelector("ul");
     try {
-      const response = await fetch("/api/live-staff", { cache: "no-store" });
+      const response = await fetch("/api/live-staff?grouped=1", { cache: "no-store" });
       if (!response.ok) throw Error();
-      const rows = await response.json();
+      const groups = await response.json();
       const icons = {
         phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
         tablet: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/>',
         desktop: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/>',
       };
-      list.innerHTML = rows.map(({name, kind}) =>
-        '<li><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + (icons[kind] || icons.desktop) + '</svg> ' + esc(name) + '</li>'
-      ).join("") || "<li>Немає підключених пристроїв</li>";
+      list.innerHTML = groups.map((members) => {
+        const items = members.map(({ name, kind }) =>
+          '<li><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + (icons[kind] || icons.desktop) + '</svg> ' + esc(name) + '</li>'
+        ).join("");
+        const label = members.length > 1 ? "Спільна мережа" : "Окремий пристрій";
+        return '<li class="presence-network"><ul aria-label="' + label + '">' + items + '</ul></li>';
+      }).join("") || "<li>Немає підключених пристроїв</li>";
     } catch {
       list.textContent = "Не вдалося завантажити список";
     }

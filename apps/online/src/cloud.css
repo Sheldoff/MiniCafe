@@ -293,12 +293,12 @@ html.cloud-online #toast:empty {
   vertical-align: middle;
 }
 
-header .presence-trigger {
+:root.cafe-app header button.presence-trigger {
   margin-inline-start: auto;
   flex: none;
   padding: 0;
   border: 0;
-  background: transparent;
+  background: transparent !important;
   color: inherit;
   font: inherit;
   box-shadow: none;
@@ -341,7 +341,18 @@ header .presence-trigger #connection {
   margin: 0 0 12px;
   padding: 0;
 }
-.presence-list li {
+.presence-list .presence-network {
+  margin-block: 5px;
+  padding-inline-start: 8px;
+  border-inline-start: 4px solid currentColor;
+  border-radius: 4px;
+}
+.presence-network ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.presence-network li {
   display: flex;
   align-items: center;
   gap: 8px;
