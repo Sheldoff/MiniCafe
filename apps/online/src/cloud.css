@@ -358,3 +358,8 @@ header .presence-trigger #connection {
   gap: 8px;
   padding: 5px 0;
 }
+
+/* Use the same foreground as the header title for custom location colours. */
+:root[data-location-theme] header .connection-cloud-icon {
+  color: var(--location-text) !important;
+}
