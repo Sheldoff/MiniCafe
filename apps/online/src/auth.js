@@ -118,11 +118,12 @@ export function canRead(role, path) {
     role === "admin" ||
     path === "state" ||
     path.startsWith("image/") ||
-    (["cash", "service"].includes(role) && path === "card-payments")
+    (["cash", "service"].includes(role) && ["card-payments","stickers"].includes(path))
   );
 }
 export function canWrite(role, path, input) {
   if (role === "admin") return true;
+  if (path === "stickers") return ["cash","service"].includes(role);
   if (role === "cash")
     return ["order", "card-payment/hide", "cash-stock/update"].includes(path);
   if (role === "service")
