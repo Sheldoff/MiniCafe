@@ -219,11 +219,10 @@ html.cafe-app #main:has(> #stickerBoard) {
   margin: 0 calc(5px - var(--cart-panel-inset)) 12px;
   padding: 20px calc(var(--cart-panel-inset) - 5px) 12px;
   border-radius: 2px;
-  background: linear-gradient(
-    to top left,
-    transparent 19px,
-    var(--paper) 19.5px
-  );
+  /* The diagonal must stay at 45 degrees on wide and narrow receipts. */
+  --fold: 27px;
+  --cut: calc(var(--fold) * 0.70710678);
+  background: linear-gradient(315deg, transparent var(--cut), var(--paper) var(--cut));
   box-shadow: none;
   filter: drop-shadow(1px 4px 3px rgba(64, 39, 18, 0.2));
   min-width: 0;
@@ -334,8 +333,8 @@ html.cafe-app #main:has(> #stickerBoard) {
   position: absolute;
   bottom: 0;
   right: 0;
-  width: 27px;
-  height: 27px;
+  width: var(--fold);
+  height: var(--fold);
   pointer-events: none;
   background: linear-gradient(135deg, rgba(115, 76, 23, 0.32), transparent 65%),
     var(--paper);
