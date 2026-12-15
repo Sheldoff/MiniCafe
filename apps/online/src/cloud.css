@@ -293,9 +293,20 @@ html.cloud-online #toast:empty {
   vertical-align: middle;
 }
 
+:root:not([data-location-theme]) header:not([data-stats-cash-header]):has(#connection.connection-pending) {
+  background: var(--startup-header-color, var(--default-accent));
+}
+
+:root.cafe-app header:has(button.presence-trigger) {
+  padding-inline-end: 48px;
+}
 :root.cafe-app header button.presence-trigger {
-  margin-inline-start: auto;
-  flex: none;
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
   padding: 0;
   border: 0;
   background: transparent !important;
