@@ -93,14 +93,15 @@ async function toggleStickerBoard() {
   }
   const panel = document.createElement("section");
   panel.id = "stickerBoard";
-  panel.innerHTML = `<div class="board-title"><h2>Відкладені замовлення</h2><button onclick="closeStickerBoard()">До каси</button></div>
-    <div class="cork"><button type="button" class="paper-note blank-note" aria-label="Нове відкладене замовлення"><span aria-hidden="true">＋</span></button></div>`;
+  panel.setAttribute("aria-label", "Відкладені замовлення");
+  panel.innerHTML = `<div class="cork"><button type="button" class="paper-note blank-note" aria-label="Нове відкладене замовлення"><i class="tape" aria-hidden="true"></i><span aria-hidden="true">＋</span></button></div>`;
   const cork = panel.querySelector(".cork");
   cork.firstElementChild.onclick = () => openSticker(null);
   const status = document.createElement("span");
   status.setAttribute("role", "status");
   status.textContent = "Завантаження…";
-  panel.querySelector(".board-title").after(status);
+  panel.append(status);
+  panel.prepend(chalkSurface());
   let signature;
   async function syncBoard() {
     if (!panel.isConnected) return;
@@ -137,7 +138,7 @@ async function toggleStickerBoard() {
         button.type = "button";
         button.className = "paper-note";
         const amount = (item) => (row.gift ? 0 : item.price * item.qty);
-        button.innerHTML = `<b class="note-guest">${esc(row.guest.trim() || "Без імені")}</b>
+        button.innerHTML = `<i class="tape" aria-hidden="true"></i><b class="note-guest">${esc(row.guest.trim() || "Без імені")}</b>
       <span class="note-items">${row.cart.map((item) => `<span class="note-line"><span title="${esc(item.name)}">${esc(item.name)}</span><span>×${item.qty}</span><b>${money(amount(item))}</b></span>`).join("")}</span>
       <span class="note-total">Всього <b>${money(row.cart.reduce((n, item) => n + amount(item), 0))}</b></span>`;
         button.onclick = () => openSticker(row);
@@ -228,7 +229,12 @@ async function openSticker(row) {
     resetCashOrder();
     document.querySelector("#guest").removeAttribute("aria-invalid");
     document.querySelector("#guest").classList.remove("field-invalid");
-    stickerParents.set(draft, current);
+    stickerParents.set(draft, {
+      current,
+      mobileCart,
+      categoryFilter,
+      menuPage,
+    });
     updateGuestHint();
     renderPaidCheckout();
     renderPendingCheckouts();
@@ -258,7 +264,61 @@ async function finishSticker(cancel) {
     }
   }
   stickerParents.delete(draft);
-  restoreStickerCart(parent);
-  showCashPanel(false, true);
-  toggleStickerBoard();
+  restoreStickerCart(parent.current);
+  categoryFilter = parent.categoryFilter;
+  menuPage = parent.menuPage;
+  drawCategories();
+  tiles("");
+  showCashPanel(parent.mobileCart, true);
+  if (!cancel) toggleStickerBoard();
+}
+// Draw once. Reuse the same surface when the board reopens or polls.
+let chalkCanvas;
+function chalkSurface() {
+  if (chalkCanvas) return chalkCanvas;
+  const el = document.createElement("canvas");
+  el.setAttribute("aria-hidden", "true");
+  const w = (el.width = 1360),
+    h = (el.height = 900);
+  const ctx = el.getContext("2d");
+  if (!ctx) return el;
+  ctx.fillStyle = "rgb(30,47,46)";
+  ctx.fillRect(0, 0, w, h);
+  let seed = 451;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  ctx.lineCap = "round";
+  // Overlapping curved eraser passes leave fine chalk trails.
+  for (let i = 0; i < 118; i++) {
+    const x = rand() * w,
+      y = rand() * h,
+      span = 135 + rand() * 370,
+      bend = rand() * 240 - 120;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rand() * 1.6 - 0.8);
+    ctx.strokeStyle = rand() < 0.7 ? "rgb(220,231,220)" : "rgb(5,22,22)";
+    for (let j = 0; j < 95; j++) {
+      const dy = (rand() + rand() - 1) * 84;
+      ctx.lineWidth = 0.5 + rand() * 3;
+      ctx.globalAlpha = 0.002 + rand() * 0.014;
+      ctx.beginPath();
+      ctx.moveTo(-span * (0.55 + rand() * 0.45), dy);
+      ctx.quadraticCurveTo(
+        0,
+        dy + bend + rand() * 6,
+        span * (0.55 + rand() * 0.45),
+        dy + rand() * 5,
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const pixels = ctx.getImageData(0, 0, w, h);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const dust = (rand() + rand() - 1) * 15;
+    for (let c = 0; c < 3; c++) pixels.data[i + c] += dust;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  chalkCanvas = el;
+  return el;
 }

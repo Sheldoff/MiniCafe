@@ -26,6 +26,14 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         const startCount = await p.evaluate(
           async () => (await requestStickers()).rows.length,
         );
+        assert(
+          await p.evaluate(
+            () =>
+              getComputedStyle(document.querySelector("header h1")).color ===
+              getComputedStyle(document.querySelector("#stickerToggle svg"))
+                .stroke,
+          ),
+        );
         const before = p.url(),
           click = (s) => p.locator(s).first().click();
         const cart = async () => {
@@ -40,6 +48,11 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         await cart();
         const normal = await sizes();
         await p.fill("#guest", "Поточне");
+        await click("#stickerToggle");
+        await click(".blank-note");
+        await cart();
+        await click("#dispatchCheckout");
+        assert.equal(await p.evaluate(() => mobileCart), width < 1000);
         await click("#stickerToggle");
         await click(".blank-note");
         await click(".tile");
@@ -97,8 +110,12 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         );
         await click(".blank-note");
         await cart();
+        const previousTab = await p.evaluate(
+          () => stickerParents.get(draft).mobileCart,
+        );
         await click("#dispatchCheckout");
-        await click(".board-title button");
+        assert.equal(await p.evaluate(() => mobileCart), previousTab);
+        assert.equal(await p.locator("#stickerBoard").count(), 0);
         await cart();
         assert.equal(await p.inputValue("#guest"), "Поточне");
         await click("#stickerToggle");
