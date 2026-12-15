@@ -47,11 +47,19 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
             );
         await cart();
         const normal = await sizes();
+        await p.evaluate(() => {
+          add(data.products.find((x) => x.active).id);
+          cart[0].note = "Без цукру";
+        });
         await p.fill("#guest", "Поточне");
         await click("#stickerToggle");
         await click(".blank-note");
         await cart();
+        assert.equal(await p.inputValue("#guest"), "Поточне");
+        assert.equal(await p.evaluate(() => cart[0].note), "Без цукру");
+        await p.fill("#guest", "Змінено");
         await click("#dispatchCheckout");
+        assert.equal(await p.inputValue("#guest"), "Поточне");
         assert.equal(await p.evaluate(() => mobileCart), width < 1000);
         await click("#stickerToggle");
         await click(".blank-note");
@@ -117,9 +125,10 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         assert.equal(await p.evaluate(() => mobileCart), previousTab);
         assert.equal(await p.locator("#stickerBoard").count(), 0);
         await cart();
-        assert.equal(await p.inputValue("#guest"), "Поточне");
+        assert.equal(await p.inputValue("#guest"), "");
+        assert.equal(await p.evaluate(() => cart.length), 0);
         await click("#stickerToggle");
-        await click(".note-guest");
+        await p.getByText("Олена", {exact:true}).first().click();
         await p.waitForSelector("#guest");
         assert.equal(await p.inputValue("#guest"), "Олена");
         assert.equal(await p.textContent("#sum"), total);
@@ -129,7 +138,7 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         await click("#stickerToggle");
         await p.waitForFunction(
           (n) => document.querySelectorAll(".note-guest").length === n,
-          startCount + 2,
+          startCount + 1,
         );
         await click(".blank-note");
         await click(".tile");
@@ -142,7 +151,7 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         await click("#stickerToggle");
         await p.waitForFunction(
           (n) => document.querySelectorAll(".note-guest").length === n,
-          startCount + 2,
+          startCount + 1,
         );
         assert.deepEqual(errors, []);
         console.log(engine.name(), width, "OK");

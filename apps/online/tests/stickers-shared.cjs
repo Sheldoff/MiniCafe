@@ -52,6 +52,57 @@ async function api(n, path, body) {
       await page.click("#stickerToggle");
       assert.equal(await page.evaluate(() => activeLocation || "cash"), id);
     }
+    const cancelled = "Скасоване " + Date.now();
+    await left.click(".blank-note");
+    await left.click(".tile");
+    await left.fill("#guest", cancelled);
+    await left.click("#send");
+    const note = right.getByText(cancelled, { exact: true });
+    await note.waitFor();
+    const remove = right.getByRole("button", {
+      name: "Видалити стікер «" + cancelled + "»",
+      exact: true,
+    });
+    const saved = (await (await api("3", "stickers")).json()).rows.find(
+      (row) => row.guest === cancelled,
+    );
+    assert.equal(
+      (
+        await api("3", "stickers", {
+          action: "delete",
+          draft: saved.draft,
+          version: saved.version + 1,
+        })
+      ).status,
+      409,
+    );
+    right.once("dialog", (d) => d.dismiss());
+    await remove.click();
+    assert(await note.isVisible());
+    right.once("dialog", (d) => d.accept());
+    await remove.click();
+    await note.waitFor({ state: "detached" });
+    await left
+      .getByText(cancelled, { exact: true })
+      .waitFor({ state: "detached" });
+    assert(await right.locator("#stickerBoard").isVisible());
+    assert.equal(
+      (
+        await api("1", "order", {
+          request: saved.draft,
+          stickerVersion: saved.version,
+          guest: cancelled,
+          items: [{ id: saved.cart[0].id, qty: 1 }],
+          cash_given: saved.cart[0].price,
+          card_amount: 0,
+          gift: false,
+        })
+      ).status,
+      409,
+    );
+    console.log(
+      "Delete confirmation, cancel, stale version, sync and checkout rejection OK",
+    );
     const name = "Стікер " + Date.now();
     await left.click(".blank-note");
     await left.click(".tile");

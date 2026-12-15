@@ -1545,11 +1545,14 @@ public final class CafeStore {
       JSONObject row = rows.getJSONObject(i);
       if (id.equals(row.getString("draft"))) version = row.getInt("version");
     }
-    String stale = "Стікер уже змінено або оформлено на іншій касі";
+    String stale = "Стікер уже змінено, видалено або оформлено";
     if (checkout) {
       if (input.has("stickerVersion") && (version == 0 || version != input.getInt("stickerVersion")))
         throw new IllegalArgumentException(stale);
       if (version == 0) return;
+    } else if ("delete".equals(input.optString("action"))) {
+      if (version == 0 || version != input.getInt("version")) throw new IllegalArgumentException(stale);
+      result.put("deleted", true);
     } else {
       if (version != input.optInt("version", 0)) throw new IllegalArgumentException(stale);
       JSONArray orders = work.getJSONArray("orders");

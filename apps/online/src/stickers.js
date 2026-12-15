@@ -14,6 +14,20 @@ export async function stickers(db) {
 
 export async function saveSticker(db, input) {
   const { draft, guest, cart, version = 0 } = input;
+  if (input.action === "delete") {
+    if (
+      typeof draft !== "string" ||
+      !/^[A-Za-z0-9_-]{1,100}$/.test(draft) ||
+      !Number.isSafeInteger(version) ||
+      version < 1
+    )
+      fail("Некоректний стікер");
+    const result = await db
+      .prepare("DELETE FROM cashier_stickers WHERE request=? AND version=?")
+      .bind(draft, version)
+      .run();
+    return result.meta.changes === 1 ? { deleted: true } : null;
+  }
   if (
     typeof draft !== "string" ||
     !/^[A-Za-z0-9_-]{1,100}$/.test(draft) ||

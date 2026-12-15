@@ -664,7 +664,7 @@ async function handle(request, env, ctx) {
         return json({ error: "Інша каса" }, 403);
     }
   }
-  const stale = () => json({error:"Стікер уже змінено або оформлено на іншій касі. Відкрийте дошку ще раз."},409);
+  const stale = () => json({error:"Стікер уже змінено, видалено або оформлено. Відкрийте дошку ще раз."},409);
   if (path === "stickers") {
     const saved = await saveSticker(env.DB,input);
     return saved ? json(saved) : stale();

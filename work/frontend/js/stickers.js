@@ -114,7 +114,8 @@ async function toggleStickerBoard() {
         !rows.some((row) => row.draft === draft)
       ) {
         status.hidden = false;
-        status.textContent = "Це замовлення вже оформлено на іншій касі. ";
+        status.textContent =
+          "Це замовлення вже оформлено або стікер видалено. ";
         const discard = document.createElement("button");
         discard.textContent = "Очистити копію";
         discard.onclick = () => {
@@ -130,9 +131,7 @@ async function toggleStickerBoard() {
       const next = JSON.stringify(rows.map((r) => [r.draft, r.version]));
       if (signature === next) return;
       signature = next;
-      cork
-        .querySelectorAll(".paper-note:not(.blank-note)")
-        .forEach((b) => b.remove());
+      cork.querySelectorAll(".saved-sticker").forEach((b) => b.remove());
       for (const row of rows) {
         const button = document.createElement("button");
         button.type = "button";
@@ -142,7 +141,42 @@ async function toggleStickerBoard() {
       <span class="note-items">${row.cart.map((item) => `<span class="note-line"><span title="${esc(item.name)}">${esc(item.name)}</span><span>×${item.qty}</span><b>${money(amount(item))}</b></span>`).join("")}</span>
       <span class="note-total">Всього <b>${money(row.cart.reduce((n, item) => n + amount(item), 0))}</b></span>`;
         button.onclick = () => openSticker(row);
-        cork.append(button);
+        const wrap = document.createElement("div");
+        wrap.className = "saved-sticker";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove-sticker";
+        const label = row.guest.trim() || "Без імені";
+        remove.setAttribute("aria-label", "Видалити стікер «" + label + "»");
+        remove.innerHTML =
+          '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13"/></svg>';
+        remove.onclick = async () => {
+          if (busy || !confirm("Видалити стікер «" + label + "» з усіх кас?"))
+            return;
+          busy = true;
+          try {
+            await requestStickers({
+              action: "delete",
+              draft: row.draft,
+              version: row.version,
+            });
+            wrap.remove();
+            if (view === "cash" && draft === row.draft) {
+              resetCashOrder();
+              renderPaidCheckout();
+              renderPendingCheckouts();
+              status.hidden = true;
+            }
+            // Keep the version guard for copies still open in another register.
+            stickerSnapshots.delete(row.draft);
+          } catch (error) {
+            toast(error.message);
+          } finally {
+            busy = false;
+          }
+        };
+        wrap.append(button, remove);
+        cork.append(wrap);
       }
     } catch {
       status.hidden = false;
@@ -226,11 +260,14 @@ async function openSticker(row) {
       stickerSnapshots.set(row.draft, JSON.stringify(stickerPayload(row)));
     }
   } else {
-    resetCashOrder();
+    const carry =
+      !stickerVersions.has(draft) && !!(cart.length || current.guest.trim());
+    if (!carry) resetCashOrder();
     document.querySelector("#guest").removeAttribute("aria-invalid");
     document.querySelector("#guest").classList.remove("field-invalid");
     stickerParents.set(draft, {
       current,
+      carry,
       mobileCart,
       categoryFilter,
       menuPage,
@@ -264,7 +301,12 @@ async function finishSticker(cancel) {
     }
   }
   stickerParents.delete(draft);
-  restoreStickerCart(parent.current);
+  if (cancel || !parent.carry) restoreStickerCart(parent.current);
+  else {
+    resetCashOrder();
+    renderPaidCheckout();
+    renderPendingCheckouts();
+  }
   categoryFilter = parent.categoryFilter;
   menuPage = parent.menuPage;
   drawCategories();
