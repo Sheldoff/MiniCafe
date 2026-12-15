@@ -23,6 +23,9 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         p.setDefaultTimeout(5000);
         await p.goto(url + (online ? "/admin" : "/?key=" + key) + "#cash@cash");
         await p.waitForSelector("#stickerToggle");
+        const startCount = await p.evaluate(
+          async () => (await requestStickers()).rows.length,
+        );
         const before = p.url(),
           click = (s) => p.locator(s).first().click();
         const cart = async () => {
@@ -48,6 +51,10 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         await p.evaluate(() => {
           for (const item of data.products.filter((x) => x.active))
             add(item.id);
+          for (let i = 0; i < 6; i++) {
+            cart[cart.length - 1].note = "Порція " + i;
+            add(cart[cart.length - 1].id);
+          }
         });
         const snap = async (name) => {
           if (process.env.STICKER_PREVIEW)
@@ -76,11 +83,15 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         await snap("board");
         await p.evaluate(() => setCafeTheme("dark", false));
         await snap("dark");
-        assert.equal(await p.textContent(".note-guest"), "Олена");
+        assert.equal(
+          await p.locator(".note-guest").first().textContent(),
+          "Олена",
+        );
         const total = await p.textContent(".note-total b");
         assert.equal(
           await p
             .locator(".note-items")
+            .first()
             .evaluate((el) => el.scrollWidth <= el.clientWidth),
           true,
         );
@@ -99,7 +110,10 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         assert.equal(p.url(), before);
         await p.reload();
         await click("#stickerToggle");
-        assert.equal(await p.locator(".note-guest").count(), 2);
+        await p.waitForFunction(
+          (n) => document.querySelectorAll(".note-guest").length === n,
+          startCount + 2,
+        );
         await click(".blank-note");
         await click(".tile");
         await cart();
@@ -109,7 +123,10 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         await click("#send");
         await p.waitForFunction(() => !busy && !cart.length);
         await click("#stickerToggle");
-        assert.equal(await p.locator(".note-guest").count(), 2);
+        await p.waitForFunction(
+          (n) => document.querySelectorAll(".note-guest").length === n,
+          startCount + 2,
+        );
         assert.deepEqual(errors, []);
         console.log(engine.name(), width, "OK");
         await p.close();

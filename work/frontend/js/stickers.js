@@ -4,93 +4,91 @@ function editingSticker() {
   return stickerParents.has(draft);
 }
 
-function stickerKey(cashId = renderedCashLocation) {
-  return JSON.stringify([
-    "minicafe.stickers.v1",
-    window.CafeCloud?.stickerOwner || "local",
-    cashId || "cash",
-  ]);
+const stickerVersions = new Map();
+const stickerSnapshots = new Map();
+let stickerTimer;
+function stickerPayload(order) {
+  const { draft, guest, gift, mixedAuto, payMode, cash, card } = order;
+  const items = order.cart.map(
+    ({
+      id,
+      name,
+      price,
+      qty,
+      note,
+      customPrice,
+      discounted,
+      discountOriginalPrice,
+    }) => ({
+      id,
+      name,
+      price,
+      qty,
+      note: note || "",
+      customPrice,
+      discounted,
+      discountOriginalPrice,
+    }),
+  );
+
+  return { draft, guest, gift, mixedAuto, payMode, cash, card, cart: items };
 }
-function readStickers(key = stickerKey()) {
-  const rows = JSON.parse(localStorage.getItem(key) || "[]");
-  if (!Array.isArray(rows)) throw Error("Invalid board");
-  return rows;
+async function requestStickers(body) {
+  const r = await fetch("/api/stickers", {
+    headers: { ...auth, "Content-Type": "application/json" },
+    cache: "no-store",
+    ...(body
+      ? {
+          method: "POST",
+          body: JSON.stringify({
+            ...body,
+            location_id: activeLocation || "cash",
+          }),
+        }
+      : {}),
+  });
+  const result = await r.json();
+  if (!r.ok) throw Error(result.error || "Не вдалося оновити дошку");
+  return result;
 }
-function saveSticker(order) {
+async function saveSticker(order) {
+  const payload = stickerPayload(order);
+  const snapshot = JSON.stringify(payload);
+  if (snapshot === stickerSnapshots.get(order.draft)) return true;
   try {
-    const rows = readStickers().filter((row) => row.draft !== order.draft);
-    // Don't copy product photos or unrelated menu metadata into browser storage.
-    const items = order.cart.map(
-      ({
-        id,
-        name,
-        price,
-        qty,
-        note,
-        customPrice,
-        discounted,
-        discountOriginalPrice,
-      }) => ({
-        id,
-        name,
-        price,
-        qty,
-        note,
-        customPrice,
-        discounted,
-        discountOriginalPrice,
-      }),
-    );
-    localStorage.setItem(
-      stickerKey(),
-      JSON.stringify([{ ...order, cart: items }, ...rows]),
-    );
+    const saved = await requestStickers({
+      ...payload,
+      version: stickerVersions.get(order.draft),
+    });
+    stickerVersions.set(order.draft, saved.version);
+    stickerSnapshots.set(order.draft, snapshot);
     return true;
-  } catch {
-    toast("Стікер не збережено. Перевірте пам’ять браузера");
+  } catch (error) {
+    toast(error.message || "Не вдалося зберегти стікер");
     return false;
   }
 }
-function removeCompletedSticker(locationId, request) {
-  try {
-    const key = stickerKey(locationId);
-    const rows = readStickers(key);
-    if (rows.some((row) => row.draft === request))
-      localStorage.setItem(
-        key,
-        JSON.stringify(rows.filter((row) => row.draft !== request)),
-      );
-  } catch {
-    toast("Перевірте дошку — не вдалося оновити стікери");
-  }
-}
-
 function closeStickerBoard() {
+  clearTimeout(stickerTimer);
   document.querySelector("#stickerBoard")?.remove();
   document
     .querySelector("#stickerToggle")
     .setAttribute("aria-expanded", "false");
   syncAppLayout();
 }
-function toggleStickerBoard() {
+async function toggleStickerBoard() {
   if (document.querySelector("#stickerBoard")) return closeStickerBoard();
   if (view !== "cash" || busy || !document.querySelector("#guest")) return;
-  let rows;
-  try {
-    rows = readStickers();
-  } catch {
-    return toast("Не вдалося прочитати дошку на цьому пристрої");
-  }
-  if (
-    !editingSticker() &&
-    !cashOrderLocked() &&
-    rows.some((row) => row.draft === draft)
-  ) {
+  if (stickerVersions.has(draft) && !cashOrderLocked()) {
     captureLocationDraft();
     const current = cashLocationDrafts.get(renderedCashLocation);
-    if (cart.length || current.guest.trim()) {
-      if (!saveSticker(current)) return;
-      rows = [current, ...rows.filter((row) => row.draft !== draft)];
+    busy = true;
+    try {
+      if (current.cart.length || current.guest.trim())
+        await saveSticker(current);
+      if (view !== "cash" || draft !== current.draft) return;
+    } finally {
+      busy = false;
     }
   }
   const panel = document.createElement("section");
@@ -99,18 +97,61 @@ function toggleStickerBoard() {
     <div class="cork"><button type="button" class="paper-note blank-note" aria-label="Нове відкладене замовлення"><span aria-hidden="true">＋</span></button></div>`;
   const cork = panel.querySelector(".cork");
   cork.firstElementChild.onclick = () => openSticker(null);
-  for (const row of rows) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "paper-note";
-    const amount = (item) => (row.gift ? 0 : item.price * item.qty);
-    button.innerHTML = `<b class="note-guest">${esc(row.guest.trim() || "Без імені")}</b>
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  status.textContent = "Завантаження…";
+  panel.querySelector(".board-title").after(status);
+  let signature;
+  async function syncBoard() {
+    if (!panel.isConnected) return;
+    try {
+      const { rows } = await requestStickers();
+      if (!panel.isConnected) return;
+      status.hidden = true;
+      if (
+        stickerVersions.has(draft) &&
+        !rows.some((row) => row.draft === draft)
+      ) {
+        status.hidden = false;
+        status.textContent = "Це замовлення вже оформлено на іншій касі. ";
+        const discard = document.createElement("button");
+        discard.textContent = "Очистити копію";
+        discard.onclick = () => {
+          stickerVersions.delete(draft);
+          stickerSnapshots.delete(draft);
+          resetCashOrder();
+          renderPaidCheckout();
+          renderPendingCheckouts();
+          status.hidden = true;
+        };
+        status.append(discard);
+      }
+      const next = JSON.stringify(rows.map((r) => [r.draft, r.version]));
+      if (signature === next) return;
+      signature = next;
+      cork
+        .querySelectorAll(".paper-note:not(.blank-note)")
+        .forEach((b) => b.remove());
+      for (const row of rows) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "paper-note";
+        const amount = (item) => (row.gift ? 0 : item.price * item.qty);
+        button.innerHTML = `<b class="note-guest">${esc(row.guest.trim() || "Без імені")}</b>
       <span class="note-items">${row.cart.map((item) => `<span class="note-line"><span title="${esc(item.name)}">${esc(item.name)}</span><span>×${item.qty}</span><b>${money(amount(item))}</b></span>`).join("")}</span>
       <span class="note-total">Всього <b>${money(row.cart.reduce((n, item) => n + amount(item), 0))}</b></span>`;
-    button.onclick = () => openSticker(row);
-    cork.append(button);
+        button.onclick = () => openSticker(row);
+        cork.append(button);
+      }
+    } catch {
+      status.hidden = false;
+      status.textContent = "Не вдалося оновити дошку. Повторюємо…";
+    } finally {
+      if (panel.isConnected) stickerTimer = setTimeout(syncBoard, 3500);
+    }
   }
   document.querySelector("#main").append(panel);
+  syncBoard();
   document.querySelector("#main").scrollTop = 0;
   document
     .querySelector("#stickerToggle")
@@ -144,7 +185,7 @@ function restoreStickerCart(order) {
   renderPendingCheckouts();
   captureLocationDraft();
 }
-function openSticker(row) {
+async function openSticker(row) {
   if (busy) return;
   if (editingSticker()) return toast("Збережіть або відмініть поточний стікер");
   if (
@@ -157,10 +198,31 @@ function openSticker(row) {
   captureLocationDraft();
   const current = cashLocationDrafts.get(renderedCashLocation);
   if (row) {
-    if (row.draft !== draft || (!cart.length && !current.guest.trim())) {
-      if ((cart.length || current.guest.trim()) && !saveSticker(current))
-        return;
+    if (
+      row.draft !== draft ||
+      row.version !== stickerVersions.get(draft) ||
+      (!cart.length && !current.guest.trim())
+    ) {
+      if (
+        row.draft !== draft &&
+        !stickerVersions.has(draft) &&
+        (cart.length || current.guest.trim())
+      ) {
+        busy = true;
+        try {
+          if (
+            !(await saveSticker(current)) ||
+            draft !== current.draft ||
+            view !== "cash"
+          )
+            return;
+        } finally {
+          busy = false;
+        }
+      }
+      stickerVersions.set(row.draft, row.version);
       restoreStickerCart(row);
+      stickerSnapshots.set(row.draft, JSON.stringify(stickerPayload(row)));
     }
   } else {
     resetCashOrder();
@@ -175,7 +237,7 @@ function openSticker(row) {
   showCashPanel(!!row, true);
   document.querySelector("#cart").scrollTop = 0;
 }
-function finishSticker(cancel) {
+async function finishSticker(cancel) {
   const parent = stickerParents.get(draft);
   if (!parent) return;
   if (!cancel) {
@@ -183,7 +245,17 @@ function finishSticker(cancel) {
     const current = cashLocationDrafts.get(renderedCashLocation);
     if (!current.cart.length && !current.guest.trim())
       return toast("Вкажіть ім’я або додайте позицію");
-    if (!saveSticker(current)) return;
+    busy = true;
+    try {
+      if (
+        !(await saveSticker(current)) ||
+        draft !== current.draft ||
+        view !== "cash"
+      )
+        return;
+    } finally {
+      busy = false;
+    }
   }
   stickerParents.delete(draft);
   restoreStickerCart(parent);

@@ -1530,13 +1530,72 @@ public final class CafeStore {
               .put("total", total);
   }
 
+  public synchronized JSONObject stickers() throws Exception {
+    JSONArray rows = data.optJSONArray("stickers");
+    return new JSONObject().put("rows", rows == null ? new JSONArray() : new JSONArray(rows.toString()));
+  }
+
+  private static void updateBoard(JSONObject work, JSONObject input, boolean checkout, JSONObject result)
+      throws Exception {
+    String id = input.getString(checkout ? "request" : "draft");
+    JSONArray rows = work.optJSONArray("stickers"), next = new JSONArray();
+    int version = 0;
+    if (rows == null) rows = new JSONArray();
+    for (int i = 0; i < rows.length(); i++) {
+      JSONObject row = rows.getJSONObject(i);
+      if (id.equals(row.getString("draft"))) version = row.getInt("version");
+    }
+    String stale = "Стікер уже змінено або оформлено на іншій касі";
+    if (checkout) {
+      if (input.has("stickerVersion") && (version == 0 || version != input.getInt("stickerVersion")))
+        throw new IllegalArgumentException(stale);
+      if (version == 0) return;
+    } else {
+      if (version != input.optInt("version", 0)) throw new IllegalArgumentException(stale);
+      JSONArray orders = work.getJSONArray("orders");
+      for (int i = 0; i < orders.length(); i++)
+        if (id.equals(orders.getJSONObject(i).getString("request")))
+          throw new IllegalArgumentException(stale);
+      JSONArray cart = input.getJSONArray("cart");
+      String guest = input.getString("guest");
+      if (!id.matches("[A-Za-z0-9_-]{1,100}") || guest.length() > 100 || cart.length() > 200
+          || (guest.trim().isEmpty() && cart.length() == 0))
+        throw new IllegalArgumentException("Перевірте стікер");
+      JSONArray items = new JSONArray();
+      for (int i = 0; i < cart.length(); i++) {
+        JSONObject item = cart.getJSONObject(i);
+        int qty = item.getInt("qty");
+        long price = item.getLong("price");
+        if (item.getInt("id") < 1 || qty < 1 || qty > 99 || price < 0 || price > 100000000
+            || item.getString("name").length() > 200 || item.getString("note").length() > 300)
+          throw new IllegalArgumentException("Перевірте позиції стікера");
+        items.put(new JSONObject().put("id", item.getInt("id")).put("qty", qty).put("price", price)
+            .put("name", item.getString("name")).put("note", item.getString("note"))
+            .put("discounted", item.optBoolean("discounted"))
+            .put("discountOriginalPrice", item.optLong("discountOriginalPrice", price))
+            .put("customPrice", item.optBoolean("customPrice")));
+      }
+      next.put(new JSONObject().put("draft", id).put("guest", guest).put("version", version + 1)
+          .put("cart", items).put("gift", input.optBoolean("gift"))
+          .put("mixedAuto", input.optBoolean("mixedAuto", true))
+          .put("payMode", input.optString("payMode", "cash"))
+          .put("cash", input.optString("cash")).put("card", input.optString("card")));
+      result.put("version", version + 1);
+    }
+    for (int i = 0; i < rows.length(); i++)
+      if (!id.equals(rows.getJSONObject(i).getString("draft"))) next.put(rows.getJSONObject(i));
+    work.put("stickers", next);
+  }
+
   public synchronized JSONObject mutate(String path, JSONObject d) throws Exception {
     JSONObject work = new JSONObject(data.toString()), result = new JSONObject().put("ok", true);
     if (Arrays.asList("/api/order", "/api/session/delete", "/api/stats/clear",
         "/api/visitor/create", "/api/visitor/rename", "/api/visitor/delete").contains(path))
       work.put("visitors", visitorDirectory(work));
     JSONArray ps = work.getJSONArray("products"), orders = work.getJSONArray("orders");
-    if (path.equals("/api/location/save")) {
+    if (path.equals("/api/stickers")) {
+      updateBoard(work, d, false, result);
+    } else if (path.equals("/api/location/save")) {
       JSONArray locations = work.optJSONArray("locations");
       if (locations == null) locations = new JSONArray();
       JSONObject row = validLocation(d, locations);
@@ -1972,6 +2031,7 @@ public final class CafeStore {
       if (order.optBoolean("card_history_hidden")) return result;
       order.put("card_history_hidden", true);
     } else if (path.equals("/api/order")) {
+      updateBoard(work, d, true, result);
       String req = d.getString("request");
       if (req.isEmpty() || req.length() > 200)
         throw new IllegalArgumentException("Некоректний номер запиту");

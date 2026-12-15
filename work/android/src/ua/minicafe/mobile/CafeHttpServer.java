@@ -186,6 +186,7 @@ public final class CafeHttpServer extends NanoHTTPD {
               Response.Status.OK,
               store.cardPayments(before == null ? Long.MAX_VALUE : Long.parseLong(before), true));
         }
+        if (path.equals("/api/stickers")) return json(Response.Status.OK, store.stickers());
         if (path.equals("/api/card-payments")) {
           String before = s.getParms().get("before");
           return json(

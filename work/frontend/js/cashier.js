@@ -473,6 +473,7 @@ async function send(method, dispatchOnly = false, trigger) {
   try {
     let r = await post("order", {
       request: draft,
+      stickerVersion: stickerVersions.get(draft),
       ...(activeLocation ? { location_id: activeLocation } : {}),
       ...(dispatching ? { defer_payment: true } : {}),
       ...(settling ? { settle_payment: true } : {}),
@@ -489,7 +490,8 @@ async function send(method, dispatchOnly = false, trigger) {
         note: p.note || "",
       })),
     });
-    removeCompletedSticker(sentLocation, savedDraft.draft);
+    stickerVersions.delete(savedDraft.draft);
+    stickerSnapshots.delete(savedDraft.draft);
     if (r.payment_pending) {
       const dispatch = { id: r.id, number: r.session_number };
       cashLocationDrafts.set(sentLocation, {

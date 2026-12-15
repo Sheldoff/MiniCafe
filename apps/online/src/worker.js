@@ -1,3 +1,4 @@
+import { stickers, saveSticker } from "./stickers.js";
 export { LiveOrders } from "./live-orders.js";
 import { locationById, inLocation } from "./locations.js";
 import { paymentRoutes, syncMono } from "./mono-payments.js";
@@ -63,6 +64,7 @@ async function presenceNetwork(request) {
   return hash(expanded.slice(0, 4).map((part) => parseInt(part, 16)).join(":"));
 }
 const writes = new Set([
+  "stickers",
   "product",
   "delete-product",
   "cash-stock/update",
@@ -145,7 +147,6 @@ async function handle(request, env, ctx) {
     const context = JSON.stringify({
       authenticated: true,
       csrf: user.csrf,
-      stickerOwner: user.id,
       role: user.role,
       location: user.location || "",
       name: user.name,
@@ -380,6 +381,7 @@ async function handle(request, env, ctx) {
         next_before: rows.length > 50 ? rows[49].id : null,
       });
     }
+    if (path === "stickers") return json({ rows: await stickers(env.DB) });
     if (path === "card-payments") {
       const wantedCash =
         url.searchParams.get("location_id") || user.location || "";
@@ -662,6 +664,11 @@ async function handle(request, env, ctx) {
         return json({ error: "Інша каса" }, 403);
     }
   }
+  const stale = () => json({error:"Стікер уже змінено або оформлено на іншій касі. Відкрийте дошку ще раз."},409);
+  if (path === "stickers") {
+    const saved = await saveSticker(env.DB,input);
+    return saved ? json(saved) : stale();
+  }
   for (let attempt = 0; attempt < 4; attempt++) {
     const meta = await env.DB.prepare(
       "SELECT revision,data FROM metadata WHERE id=1",
@@ -717,6 +724,7 @@ async function handle(request, env, ctx) {
     const existingOrder =
       path === "order" &&
       before.orders.some((o) => o.request === input.request);
+    if (existingOrder && input.stickerVersion !== undefined) return stale();
     const guestCode =
       path === "order" && input.public_code !== undefined && !existingOrder
         ? await codeForOrder(env.DB, input.public_code, input.request)
@@ -753,11 +761,18 @@ async function handle(request, env, ctx) {
             ).bind(input.request, guestCode.digest),
           ]
         : [];
+      if (path === "order" && input.stickerVersion !== undefined) {
+        if (!Number.isSafeInteger(input.stickerVersion)) return stale();
+        guards.push(env.DB.prepare(
+          "INSERT INTO mutation_guard(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM cashier_stickers WHERE request=? AND version=?) THEN 1 ELSE 0 END",
+        ).bind(input.request, input.stickerVersion));
+      }
       await commit(env.DB, before, after, images, guards);
       if (changed.has("orders")) notifyLiveOrders(env, ctx);
       return json(result);
     } catch (error) {
       if (!String(error).includes("CHECK constraint failed")) throw error;
+      if (path === "order" && input.stickerVersion !== undefined) return stale();
       if (attempt === 3)
         return json({ error: "Дані одночасно змінилися. Повторіть дію." }, 409);
     }
