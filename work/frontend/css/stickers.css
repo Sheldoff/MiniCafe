@@ -219,10 +219,8 @@ html.cafe-app #main:has(> #stickerBoard) {
   margin: 0 calc(5px - var(--cart-panel-inset)) 12px;
   padding: 20px calc(var(--cart-panel-inset) - 5px) 12px;
   border-radius: 2px;
-  /* The diagonal must stay at 45 degrees on wide and narrow receipts. */
-  --fold: 27px;
-  --cut: calc(var(--fold) * 0.70710678);
-  background: linear-gradient(315deg, transparent var(--cut), var(--paper) var(--cut));
+  --fold: 36px;
+  background: transparent;
   box-shadow: none;
   filter: drop-shadow(1px 4px 3px rgba(64, 39, 18, 0.2));
   min-width: 0;
@@ -261,7 +259,7 @@ html.cafe-app #main:has(> #stickerBoard) {
 }
 .order-paper.writing .total {
   margin: 8px 0;
-  padding-right: 26px;
+  padding-right: 38px;
   border-top: 1px dashed rgba(94, 54, 19, 0.45);
 }
 .order-paper.writing .cart-compact-main {
@@ -331,13 +329,17 @@ html.cafe-app #main:has(> #stickerBoard) {
 .order-paper.writing::after {
   content: "";
   position: absolute;
-  bottom: 0;
-  right: 0;
-  width: var(--fold);
-  height: var(--fold);
+  inset: 0;
+  z-index: -1;
   pointer-events: none;
-  background: linear-gradient(135deg, rgba(115, 76, 23, 0.32), transparent 65%),
+  border-radius: 2px;
+  /* One paper silhouette clips the turned corner and its shading together. */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)),
+    calc(100% - var(--fold)) 100%, 0 100%);
+  background:
+    linear-gradient(135deg, rgb(255, 250, 211), rgb(249, 211, 119) 38%, rgb(212, 159, 71) 50%)
+      bottom right / var(--fold) var(--fold) no-repeat,
+    linear-gradient(315deg, rgba(132, 79, 12, 0.28), transparent 65%)
+      bottom right / calc(var(--fold) + 7px) calc(var(--fold) + 7px) no-repeat,
     var(--paper);
-  clip-path: polygon(0 0, 100% 0, 0 100%);
-  border-radius: 4px 0 0;
 }
