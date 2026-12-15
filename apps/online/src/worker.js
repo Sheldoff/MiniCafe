@@ -145,6 +145,7 @@ async function handle(request, env, ctx) {
     const context = JSON.stringify({
       authenticated: true,
       csrf: user.csrf,
+      stickerOwner: user.id,
       role: user.role,
       location: user.location || "",
       name: user.name,

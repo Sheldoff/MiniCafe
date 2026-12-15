@@ -1,0 +1,227 @@
+#stickerToggle {
+  display: none;
+}
+html.cafe-app:has(#main:not([hidden]) .cash-grid) header #stickerToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 46px;
+  width: 46px;
+  min-height: 38px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  box-shadow: none;
+}
+#main:has(> #stickerBoard) > :is(.cash-grid, .cash-switch) {
+  display: none !important;
+}
+#stickerBoard {
+  height: 100%;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.board-title,
+.note-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.board-title h2 {
+  margin: 0;
+  font-size: clamp(17px, 3vw, 24px);
+}
+.board-title button {
+  white-space: nowrap;
+}
+.cork {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 275px), 1fr));
+  align-content: start;
+  gap: 26px;
+  padding: clamp(16px, 2.5vw, 36px);
+  border: 7px solid #814b31;
+  border-radius: 16px;
+  background:
+    radial-gradient(#60321730 0.8px, transparent 1px) 0 0/7px 9px,
+    radial-gradient(#ffdfa64a 1px, transparent 1.5px) 3px 4px/11px 8px,
+    linear-gradient(130deg, rgb(215, 163, 111), rgb(191, 134, 88));
+  box-shadow:
+    inset 0 2px 14px #572b1670,
+    0 2px 4px #47200d24;
+}
+#stickerBoard .paper-note,
+.order-paper.writing {
+  --paper: rgb(255, 237, 175);
+  position: relative;
+  color: rgb(69, 37, 18);
+  background: linear-gradient(170deg, #ffffff42, transparent 55%), var(--paper);
+  box-shadow:
+    0 5px 8px #51290330,
+    0 1px 2px #51290325;
+  border: 0;
+  border-radius: 3px 3px 16px 3px;
+}
+#stickerBoard .paper-note {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  width: 100%;
+  height: 264px;
+  overflow: hidden;
+  padding: 27px 17px 14px;
+  margin: 0;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 500;
+  white-space: normal;
+}
+#stickerBoard .paper-note:nth-child(3n + 2) {
+  --paper: rgb(255, 219, 187);
+}
+#stickerBoard .paper-note:nth-child(3n + 3) {
+  --paper: rgb(224, 237, 193);
+}
+#stickerBoard .paper-note:before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 7px);
+  top: 8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 28%,
+    #ffe2ba,
+    #b5522f 28%,
+    #803213 70%
+  );
+  box-shadow: 1px 3px 3px #51290355;
+}
+#stickerBoard .blank-note {
+  align-items: center;
+  justify-content: center;
+  font-size: 54px;
+  color: #855127;
+}
+.note-guest,
+.note-line > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-guest {
+  font-size: 20px;
+  padding-bottom: 6px;
+  flex: none;
+}
+.note-items {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.note-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 9px;
+  padding: 6px 0;
+  border-top: 1px solid #70401f30;
+  white-space: nowrap;
+}
+.note-total {
+  border-top: 1px dashed #70401f80;
+  margin-top: 8px;
+  padding-top: 8px;
+  font-size: 17px;
+  flex: none;
+}
+.order-paper:not(.writing) {
+  display: contents;
+}
+.cash-grid .order-paper.writing {
+  margin: 0 calc(5px - var(--cart-panel-inset)) 12px;
+  padding: 14px calc(var(--cart-panel-inset) - 5px) 6px;
+  min-width: 0;
+  isolation: isolate;
+  z-index: 2;
+}
+.order-paper.writing:before {
+  content: "";
+  position: absolute;
+  width: 68px;
+  height: 15px;
+  top: -6px;
+  left: calc(50% - 34px);
+  background: #d8b079a6;
+  transform: rotate(-3deg);
+}
+.cash-grid .order-paper.writing #cart {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: clamp(112px, 32dvh, 350px);
+  min-height: 0;
+}
+.order-paper.writing
+  :is(
+    .cart-compact,
+    .cart-compact-main,
+    .cart-name,
+    .saved-note,
+    .total,
+    .empty-cart
+  ) {
+  color: rgb(69, 37, 18) !important;
+  overflow-wrap: anywhere;
+}
+.order-paper.writing .total {
+  margin: 8px 0;
+}
+.order-paper.writing .cart-compact-main {
+  min-width: 0;
+}
+.order-paper.writing .cart-name {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  html.cafe-app:has(#main .cash-grid) header {
+    gap: 4px;
+  }
+  html.cafe-app:has(#main .cash-grid) header #stickerToggle {
+    flex-basis: 36px;
+    width: 36px;
+  }
+  .cork {
+    padding: 14px;
+    gap: 20px;
+  }
+}
+
+/* Reserve the original label's intrinsic width even with the menu panel hidden. */
+.writing ~ .checkout-send-row #dispatchCheckout::before {
+  content: "На видачу";
+  visibility: hidden;
+  grid-area: 1/1;
+}
+.writing ~ .checkout-send-row #dispatchCheckout > span {
+  grid-area: 1/1;
+}
+.writing ~ .checkout-send-row #send::before {
+  content: "Закінчити замовлення";
+  visibility: hidden;
+  display: block;
+  height: 0;
+}
