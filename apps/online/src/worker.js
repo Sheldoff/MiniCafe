@@ -137,6 +137,11 @@ async function handle(request, env, ctx) {
       new Request(new URL("/private/admin.html", url)),
     );
     if (!asset.ok) return json({ error: "Інтерфейс недоступний" }, 503);
+    const meta = await env.DB.prepare("SELECT data FROM metadata WHERE id=1").first();
+    const locations = JSON.parse(meta?.data || "{}").locations || [];
+    const headerLocation = user.location || (["bar", "delivery"].includes(user.role) ? user.role : "cash");
+    const configuredColor = locations.find((location) => location.id === headerLocation)?.color;
+    const startupColor = /^#[a-f0-9]{6}$/i.test(configuredColor || "") ? configuredColor : "var(--default-accent)";
     const context = JSON.stringify({
       authenticated: true,
       csrf: user.csrf,
@@ -146,7 +151,7 @@ async function handle(request, env, ctx) {
       username: user.username || "",
     }).replace(/</g, "\\u003c");
     return new Response(
-      (await asset.text()).replace("__CLOUD_CONTEXT__", context),
+      (await asset.text()).replace("__CLOUD_CONTEXT__", () => context).replace("__STARTUP_HEADER_COLOR__", startupColor),
       {
         headers: {
           ...headers,

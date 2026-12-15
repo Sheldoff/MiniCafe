@@ -12,7 +12,7 @@ from brand_theme import palette_styles
 
 out = HERE / 'dist'
 out.mkdir(exist_ok=True)
-html = build_html()
+html = build_html().replace('<header>', '<header style="--startup-header-color:__STARTUP_HEADER_COLOR__">', 1)
 # Opt in to Android Chrome edge-to-edge; otherwise Chrome adds a native bottom
 # chin outside the DOM, even when body and fixed overlays fill their viewport.
 html = html.replace('content="width=device-width,initial-scale=1"',
