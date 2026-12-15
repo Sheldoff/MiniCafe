@@ -140,7 +140,10 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
           },
           { id, guest, pid: product.id },
         );
-        await page.evaluate(() => send("card"));
+        await page.evaluate(() => {
+          focusCardPayment();
+          return send("card");
+        });
         await page.waitForFunction(() => !busy && cart.length === 0);
       };
       await makeSale("");
@@ -270,14 +273,14 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url))
         .getByLabel("Каса для порівняння", { exact: true })
         .selectOption(cash);
       await page
-        .getByLabel("Показник оплати", { exact: true })
-        .selectOption("count");
+        .getByLabel("Показник", { exact: true })
+        .selectOption("orders");
       const comparison = page
         .getByRole("heading", { name: "Порівняння", exact: true })
         .locator("xpath=ancestor::section[1]");
       assert.equal(
         await comparison.locator(".live-breakdown b").innerText(),
-        "3 · 100%",
+        "3шт 100%",
       );
       assert.equal(
         await page.locator(".minute-lane details").count(),
