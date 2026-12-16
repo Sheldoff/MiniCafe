@@ -213,7 +213,7 @@ async function fetchState() {
       cash();
     if (
       activeLocation &&
-      !data.locations?.some((l) => l.id === activeLocation && l.kind === view)
+      !allLocations().some((l) => l.id === activeLocation && l.kind === view)
     ) {
       activeLocation = "";
       view = roleView();
