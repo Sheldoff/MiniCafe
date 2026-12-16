@@ -819,8 +819,17 @@ public final class CafeStore {
       }
       ps.put(p);
     }
+    Set<Integer> closed = new HashSet<>();
+    JSONArray sessions = data.getJSONArray("sessions");
+    for (int i = 0; i < sessions.length(); i++) {
+      JSONObject session = sessions.getJSONObject(i);
+      if (!session.isNull("ended")) closed.add(session.getInt("id"));
+    }
     for (int i = orders.length() - 1; i >= 0; i--) {
       JSONObject original = orders.getJSONObject(i);
+      int sessionId = original.optInt("session_id");
+      if (original.optLong("id") <= data.optLong("service_closed_through")
+          || closed.contains(sessionId > 0 ? sessionId : original.optInt("number_session_id"))) continue;
       boolean pending = original.optBoolean("payment_pending");
       JSONArray its = original.getJSONArray("items");
       for (int j = 0; j < its.length(); j++)
@@ -915,6 +924,8 @@ public final class CafeStore {
     for (int i = 0; i < orders.length(); i++) {
       JSONObject order = orders.getJSONObject(i), payment = order.optJSONObject("payment");
       if ((cashId.isEmpty() || cashId.equals(order.optString("cash_location","cash"))) && order.getLong("id") < before
+          && (transactions || (data.optInt("active_session") > 0
+              && order.optInt("session_id") == data.optInt("active_session")))
           && !order.optBoolean("gift")
           && !order.optBoolean("stats_cleared")
           && !order.optBoolean(transactions ? "transaction_history_hidden" : "card_history_hidden")
@@ -1601,6 +1612,8 @@ public final class CafeStore {
         throw new IllegalArgumentException("Спочатку завершіть поточну сесію");
       result.put("id", createSession(work, d.optString("name", "")));
     } else if (path.equals("/api/session/end")) {
+      work.put("service_closed_through", work.getLong("nextOrder") - 1);
+      work.remove("issue_undo");
       int sid = work.optInt("active_session", 0);
       if (sid > 0) {
         find(work.getJSONArray("sessions"), sid).put("ended", now());
@@ -1985,6 +1998,8 @@ public final class CafeStore {
         boolean pendingPayment = existing.optBoolean("payment_pending");
         if (!pendingPayment || !d.optBoolean("settle_payment"))
           return new JSONObject().put("id", existing.getInt("id")).put("payment_pending", pendingPayment ? true : null).put("session_number", existing.opt("session_number"));
+        if (existing.optLong("id") <= work.optLong("service_closed_through"))
+          throw new IllegalArgumentException("Сесію цього замовлення завершено");
         if (!existing.optString("cash_location", "cash").equals(d.optString("location_id", "cash")))
           throw new IllegalArgumentException("Інша каса");
         long total = 0;

@@ -246,6 +246,8 @@ export function restoreData(before, input) {
       Number.isSafeInteger(row.next_order_number) ? row.next_order_number : 1,
       orderCounters.get(row.id),
     );
+  if (d.service_closed_through !== undefined)
+    d.service_closed_through = integer(d.service_closed_through, 0, d.nextOrder - 1);
   return Object.fromEntries(
     [
       "locations",
@@ -255,6 +257,7 @@ export function restoreData(before, input) {
       "visitors",
       "nextProduct",
       "nextOrder",
+      "service_closed_through",
       "nextItem",
       "nextSession",
       "active_session",

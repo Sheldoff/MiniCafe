@@ -193,7 +193,10 @@ async function fetchState() {
       productsChanged =
         !versions || !previous || versions.products !== previous.products,
       ordersChanged =
-        !versions || !previous || versions.orders !== previous.orders,
+        !versions ||
+        !previous ||
+        versions.orders !== previous.orders ||
+        versions.sessions !== previous.sessions,
       expensesChanged =
         !versions || !previous || versions.expenses !== previous.expenses;
     stateETag = r.headers.get("ETag") || "";
@@ -210,7 +213,7 @@ async function fetchState() {
       cash();
     if (
       activeLocation &&
-      !data.locations?.some((l) => l.id === activeLocation && l.kind === view)
+      !allLocations().some((l) => l.id === activeLocation && l.kind === view)
     ) {
       activeLocation = "";
       view = roleView();
@@ -229,6 +232,7 @@ async function fetchState() {
     if (view === "cash") {
       moveCashIndicator();
       updateGuestHint();
+      if (!busy && dispatchedCheckout && !dispatchedOrder()) resetCashOrder();
       renderPendingCheckouts();
       if (dispatchedCheckout && !paidCheckout) {
         document.querySelector("#sum").textContent = money(orderTotal());
