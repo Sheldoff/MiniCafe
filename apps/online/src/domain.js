@@ -416,6 +416,7 @@ export function mutate(
           },
           changed,
         };
+      if (existing.id <= (d.service_closed_through || 0)) fail("Сесію цього замовлення завершено");
       if ((existing.cash_location || "cash") !== (input.location_id || "cash"))
         fail("Інша каса");
       for (const item of existing.items)
@@ -649,6 +650,8 @@ export function mutate(
     event(o, `${i.name} → ${i.status}`);
     changed.add("orders");
   } else if (path === "session/end") {
+    d.service_closed_through = d.nextOrder - 1;
+    d.issue_undo = {};
     if (d.active_session) find(d.sessions, d.active_session).ended = now();
     d.active_session = 0;
     changed.add("sessions");

@@ -169,7 +169,13 @@ try {
   assert.equal((await post("order", settle)).id, sent.id);
   assert.equal((await post("order", settle)).id, sent.id);
   assert.equal((await read("stats?session=" + sid)).revenue, stats.revenue + product.price);
+  const card = await post("order", { ...sale("close-card", "Оплата карткою"), cash_given: 0, card_amount: product.price });
+  assert.ok((await read("card-payments")).payments.some((entry) => entry.id === card.id));
+  const closedReport = await read("stats?session=" + sid);
   await post("session/end", {});
+  assert.deepEqual((await read("card-payments")).payments, []);
+  assert.ok(!(await read("state")).orders.some((entry) => entry.id === card.id));
+  assert.equal((await read("stats?session=" + sid)).revenue, closedReport.revenue);
   const finished = await post("order", sale("session-delete-finished", "Готово"));
   const queued = await post("order", sale("session-delete-queued", "У черзі"));
   await post("issue", { id: finished.id, route: product.route });
@@ -185,7 +191,7 @@ try {
   assert.equal(remaining.sessions.some((entry) => entry.id === deleteId), false);
   assert.equal(remaining.orders.some((entry) => entry.id === finished.id), false);
   assert.equal(remaining.orders.find((entry) => entry.id === queued.id).stats_cleared, true);
-  assert.equal((await read("stats?session=" + sid)).revenue, stats.revenue + product.price);
+  assert.equal((await read("stats?session=" + sid)).revenue, closedReport.revenue);
   const visitorName = "Двоетапне замовлення";
   const spent = (await read("state")).visitors.find((row) => row.name === visitorName).spent;
   assert(spent >= product.price);

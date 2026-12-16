@@ -393,7 +393,7 @@ async function handle(request, env, ctx) {
         fail("Некоректна сторінка");
       const rows = (
         await env.DB.prepare(
-          "SELECT id,json_extract(data,'$.guest') AS guest,json_extract(data,'$.payment.card_amount') AS amount FROM orders WHERE id<? AND (?='' OR coalesce(json_extract(data,'$.cash_location'),'cash')=?) AND coalesce(json_extract(data,'$.card_history_hidden'),0)=0 AND coalesce(json_extract(data,'$.stats_cleared'),0)=0 AND coalesce(json_extract(data,'$.gift'),0)=0 AND json_extract(data,'$.payment.card_amount')>0 ORDER BY id DESC LIMIT 51",
+          "SELECT id,json_extract(data,'$.guest') AS guest,json_extract(data,'$.payment.card_amount') AS amount FROM orders WHERE id<? AND (?='' OR coalesce(json_extract(data,'$.cash_location'),'cash')=?) AND session_id=(SELECT json_extract(data,'$.active_session') FROM metadata WHERE id=1) AND session_id>0 AND coalesce(json_extract(data,'$.card_history_hidden'),0)=0 AND coalesce(json_extract(data,'$.stats_cleared'),0)=0 AND coalesce(json_extract(data,'$.gift'),0)=0 AND json_extract(data,'$.payment.card_amount')>0 ORDER BY id DESC LIMIT 51",
         )
           .bind(before, wantedCash, wantedCash)
           .all()
@@ -413,6 +413,11 @@ async function handle(request, env, ctx) {
           headers: { ...headers, ETag: quote(meta.revision, user) },
         });
       const d = await load(env.DB);
+      const closed = new Set(d.sessions.filter((session) => session.ended).map((session) => session.id));
+      d.orders = d.orders.filter((order) =>
+        order.id > (d.service_closed_through || 0) &&
+        !closed.has(order.session_id || order.number_session_id),
+      );
       return json(
         filterState(
           {
@@ -753,7 +758,7 @@ async function handle(request, env, ctx) {
           ]
         : [];
       await commit(env.DB, before, after, images, guards);
-      if (changed.has("orders")) notifyLiveOrders(env, ctx);
+      if (changed.has("orders") || path === "session/end") notifyLiveOrders(env, ctx);
       return json(result);
     } catch (error) {
       if (!String(error).includes("CHECK constraint failed")) throw error;
