@@ -23,12 +23,7 @@ assert.match(url, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
         p.setDefaultTimeout(5000);
         await p.goto(url + (online ? "/admin" : "/?key=" + key) + "#cash@cash");
         await p.waitForSelector("#stickerToggle");
-        await p.waitForSelector("#pendingCheckoutBadge");
-        assert(await p.evaluate(() => {
-          const note = document.querySelector("#stickerToggle").getBoundingClientRect();
-          const clock = document.querySelector("#pendingCheckoutBadge").getBoundingClientRect();
-          return note.right <= clock.left && note.bottom > clock.top && clock.bottom > note.top;
-        }), "Sticker and clock share the cashier header");
+        assert.equal(await p.locator("#pendingCheckoutBadge").count(), 0);
         const startCount = await p.evaluate(
           async () => (await requestStickers()).rows.length,
         );

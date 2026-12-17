@@ -343,17 +343,3 @@ html.cafe-app #main:has(> #stickerBoard) {
       bottom right / calc(var(--fold) + 7px) calc(var(--fold) + 7px) no-repeat,
     var(--paper);
 }
-@media (max-width: 370px) {
-  html.cafe-app header:has(#pendingCheckoutBadge) h1 {
-    font-size: 18px;
-    gap: 5px;
-  }
-  html.cafe-app header:has(#pendingCheckoutBadge) .brand-icon {
-    width: 24px;
-    height: 24px;
-  }
-  html.cafe-app header #pendingCheckoutBadge {
-    padding-inline: 4px;
-    gap: 2px;
-  }
-}
