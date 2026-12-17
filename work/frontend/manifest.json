@@ -15,7 +15,8 @@
     "css/menu-prices.css",
     "css/cash-live.css",
     "css/mono-guest.css",
-    "css/cash-session.css"
+    "css/cash-session.css",
+    "css/stickers.css"
   ],
   "scripts": [
     "js/state.js",
@@ -40,6 +41,7 @@
     "js/settings.js",
     "js/settings-controls.js",
     "js/cash-session.js",
+    "js/stickers.js",
     "js/startup.js"
   ]
 }

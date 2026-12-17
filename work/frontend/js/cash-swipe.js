@@ -8,6 +8,7 @@ function cancelCashGesture() {
 function cashGestureBlocked(target) {
   return (
     view !== "cash" ||
+    !!document.querySelector("#stickerBoard") ||
     innerWidth > 999 ||
     busy ||
     document.body.classList.contains("drawer-open") ||

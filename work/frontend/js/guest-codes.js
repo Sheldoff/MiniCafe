@@ -62,6 +62,7 @@ post = async function (path, input) {
   return result;
 };
 function cloudEnterGuestCode() {
+  if (editingSticker()) return toast("Спочатку збережіть або відмініть стікер");
   if (busy || cashOrderLocked() || view !== "cash") return;
   closeOrderDialog(true);
   const box = document.createElement("div");

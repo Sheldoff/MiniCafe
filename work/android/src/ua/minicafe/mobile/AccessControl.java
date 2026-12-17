@@ -83,7 +83,7 @@ public final class AccessControl {
 
   public boolean readAllowed(String role, String path) {
     return "admin".equals(role)
-        || (("cash".equals(role) || "service".equals(role)) && path.equals("/api/card-payments"))
+        || (("cash".equals(role) || "service".equals(role)) && (path.equals("/api/card-payments") || path.equals("/api/stickers")))
         || path.equals("/api/state")
         || path.equals("/api/ping")
         || path.startsWith("/api/image/");
@@ -91,6 +91,7 @@ public final class AccessControl {
 
   public boolean writeAllowed(String role, String path, JSONObject body) {
     if ("admin".equals(role)) return true;
+    if (path.equals("/api/stickers")) return "cash".equals(role) || "service".equals(role);
     if ("cash".equals(role))
       return path.equals("/api/order") || path.equals("/api/card-payment/hide") || path.equals("/api/cash-stock/update");
     if ("service".equals(role))

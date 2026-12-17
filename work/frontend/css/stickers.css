@@ -1,0 +1,359 @@
+#stickerToggle {
+  display: none;
+}
+html.cafe-app:has(#main:not([hidden]) .cash-grid) header #stickerToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 46px;
+  width: 46px;
+  min-height: 38px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  color: var(--location-text, inherit) !important;
+  box-shadow: none;
+}
+#main:has(> #stickerBoard) > :is(.cash-grid, .cash-switch) {
+  display: none !important;
+}
+html.cafe-app #main:has(> #stickerBoard) {
+  max-width: none;
+  padding: 0 !important;
+  margin: 0;
+  overflow: hidden;
+}
+#stickerBoard {
+  position: relative;
+  height: 100%;
+  background: rgb(34, 51, 49);
+  isolation: isolate;
+}
+#stickerBoard canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+#stickerBoard [role="status"]:not([hidden]) {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  background: rgb(20, 32, 31);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 12px;
+}
+.note-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cork {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 275px), 1fr));
+  align-content: start;
+  gap: 42px 32px;
+  padding: 42px max(30px, env(safe-area-inset-right))
+    calc(36px + var(--cloud-safe-bottom, 0px))
+    max(30px, env(safe-area-inset-left));
+}
+#stickerBoard .paper-note,
+.order-paper.writing {
+  --paper: rgb(255, 237, 175);
+  position: relative;
+  color: rgb(69, 37, 18);
+  background: linear-gradient(170deg, #ffffff42, transparent 55%), var(--paper);
+  box-shadow:
+    0 5px 8px #51290330,
+    0 1px 2px #51290325;
+  border: 0;
+  border-radius: 3px 3px 16px 3px;
+}
+#stickerBoard .paper-note {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  width: 100%;
+  height: 264px;
+  overflow: visible;
+  isolation: isolate;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(1px 5px 4px rgba(0, 0, 0, 0.32));
+  padding: 26px 18px 22px;
+  margin: 0;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 500;
+  white-space: normal;
+}
+#stickerBoard .saved-sticker:nth-child(3n + 2) .paper-note {
+  --paper: rgb(255, 219, 187);
+}
+#stickerBoard .saved-sticker:nth-child(3n + 3) .paper-note {
+  --paper: rgb(224, 237, 193);
+}
+#stickerBoard .paper-note::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 32px),
+    calc(100% - 32px) 100%,
+    0 100%
+  );
+  background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.45),
+      transparent 70%
+    ),
+    var(--paper);
+}
+#stickerBoard .paper-note::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, rgba(115, 76, 23, 0.35), transparent 55%),
+    var(--paper);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  border-radius: 4px 0 0;
+}
+#stickerBoard .paper-note .tape {
+  position: absolute;
+  top: -12px;
+  left: calc(50% - 48px);
+  width: 96px;
+  height: 26px;
+  background: repeating-linear-gradient(
+      89deg,
+      transparent 0 3px,
+      rgba(255, 255, 255, 0.08) 4px
+    ),
+    rgba(226, 203, 161, 0.76);
+  transform: rotate(-4deg);
+  pointer-events: none;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    98% 20%,
+    100% 36%,
+    98% 55%,
+    100% 76%,
+    98% 100%,
+    0 100%,
+    2% 80%,
+    0 61%,
+    2% 45%,
+    0 21%,
+    2% 13%
+  );
+}
+#stickerBoard .saved-sticker:nth-child(even) .tape {
+  transform: rotate(4deg);
+}
+#stickerBoard .note-total {
+  padding-right: 23px;
+}
+#stickerBoard .blank-note {
+  align-items: center;
+  justify-content: center;
+  font-size: 54px;
+  color: #855127;
+}
+.note-guest,
+.note-line > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-guest {
+  font-size: 20px;
+  padding-bottom: 6px;
+  flex: none;
+}
+.note-items {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.note-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 9px;
+  padding: 6px 0;
+  border-top: 1px solid #70401f30;
+  white-space: nowrap;
+}
+.note-total {
+  border-top: 1px dashed #70401f80;
+  margin-top: 8px;
+  padding-top: 8px;
+  font-size: 17px;
+  flex: none;
+}
+.order-paper:not(.writing) {
+  display: contents;
+}
+.cash-grid .order-paper.writing {
+  margin: 0 calc(5px - var(--cart-panel-inset)) 12px;
+  padding: 20px calc(var(--cart-panel-inset) - 5px) 12px;
+  border-radius: 2px;
+  --fold: 36px;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(1px 4px 3px rgba(64, 39, 18, 0.2));
+  min-width: 0;
+  isolation: isolate;
+  z-index: 2;
+}
+.order-paper.writing:before {
+  content: "";
+  position: absolute;
+  width: 90px;
+  height: 21px;
+  top: -8px;
+  left: calc(50% - 45px);
+  background: #d8b079a6;
+  transform: rotate(-3deg);
+}
+.cash-grid .order-paper.writing #cart {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: clamp(112px, 32dvh, 350px);
+  min-height: 0;
+}
+.order-paper.writing
+  :is(
+    .cart-compact,
+    .cart-compact-main,
+    .cart-name,
+    .saved-note,
+    .total,
+    .empty-cart
+  ) {
+  color: rgb(69, 37, 18) !important;
+  overflow-wrap: anywhere;
+}
+.order-paper.writing .total {
+  margin: 8px 0;
+  padding-right: 38px;
+  border-top: 1px dashed rgba(94, 54, 19, 0.45);
+}
+.order-paper.writing .cart-compact-main {
+  min-width: 0;
+}
+.order-paper.writing .cart-name {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  html.cafe-app:has(#main .cash-grid) header {
+    gap: 4px;
+  }
+  html.cafe-app:has(#main .cash-grid) header #stickerToggle {
+    flex-basis: 36px;
+    width: 36px;
+  }
+  .cork {
+    padding: 30px 18px calc(30px + var(--cloud-safe-bottom, 0px));
+    gap: 34px;
+  }
+}
+
+/* Reserve the original label's intrinsic width even with the menu panel hidden. */
+.writing ~ .checkout-send-row #dispatchCheckout::before {
+  content: "На видачу";
+  visibility: hidden;
+  grid-area: 1/1;
+}
+.writing ~ .checkout-send-row #dispatchCheckout > span {
+  grid-area: 1/1;
+}
+.writing ~ .checkout-send-row #send::before {
+  content: "Закінчити замовлення";
+  visibility: hidden;
+  display: block;
+  height: 0;
+}
+.saved-sticker {
+  position: relative;
+  min-width: 0;
+}
+#stickerBoard .remove-sticker {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  color: rgb(105, 61, 34) !important;
+  background: transparent !important;
+  border: 0;
+  box-shadow: none;
+  border-radius: 50%;
+}
+#stickerBoard .remove-sticker:is(:hover, :focus-visible) {
+  background: rgba(154, 51, 25, 0.12) !important;
+  color: rgb(151, 34, 12) !important;
+}
+.saved-sticker .note-guest {
+  padding-right: 20px;
+}
+.order-paper.writing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 2px;
+  /* One paper silhouette clips the turned corner and its shading together. */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)),
+    calc(100% - var(--fold)) 100%, 0 100%);
+  background:
+    linear-gradient(135deg, rgb(255, 250, 211), rgb(249, 211, 119) 38%, rgb(212, 159, 71) 50%)
+      bottom right / var(--fold) var(--fold) no-repeat,
+    linear-gradient(315deg, rgba(132, 79, 12, 0.28), transparent 65%)
+      bottom right / calc(var(--fold) + 7px) calc(var(--fold) + 7px) no-repeat,
+    var(--paper);
+}
+@media (max-width: 370px) {
+  html.cafe-app header:has(#pendingCheckoutBadge) h1 {
+    font-size: 18px;
+    gap: 5px;
+  }
+  html.cafe-app header:has(#pendingCheckoutBadge) .brand-icon {
+    width: 24px;
+    height: 24px;
+  }
+  html.cafe-app header #pendingCheckoutBadge {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+}
