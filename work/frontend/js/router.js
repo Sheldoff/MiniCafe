@@ -139,6 +139,10 @@ function showCashPanel(open, fromHistory = false) {
 }
 
 function handleAppBack() {
+  if (document.querySelector("#stickerBoard") && !document.body.classList.contains("drawer-open")) {
+    closeStickerBoard();
+    return true;
+  }
   if (view === "appearance") {
     change("server");
     return true;
@@ -385,6 +389,7 @@ function toggleDrawer(open, keyboard = false) {
 
 function render() {
   cancelCashGesture();
+  if (document.querySelector("#stickerBoard")) closeStickerBoard();
   let main = document.querySelector("#main");
   main.viewEntrance?.cancel();
   main.dataset.motionView = "";
