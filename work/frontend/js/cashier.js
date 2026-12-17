@@ -254,8 +254,13 @@ function updateGuestHint() {
   field.setAttribute("aria-label", field.placeholder);
   const badge = document.querySelector("#checkoutSessionNumber");
   const number = paidCheckout?.number ?? dispatchedCheckout?.number;
-  badge.hidden = !number;
-  badge.textContent = number ? "#" + number : "";
+  const deferredId = dispatchedCheckout?.id;
+  badge.hidden = !number && !deferredId;
+  badge.textContent = number
+    ? "#" + number
+    : deferredId
+      ? "№" + deferredId
+      : "";
 }
 
 function dispatchedOrder() {
@@ -278,6 +283,21 @@ function renderPendingCheckouts() {
     paidCheckout ||
     !pending.length
   );
+  let badge = document.querySelector("#pendingCheckoutBadge");
+  if (!badge) {
+    badge = document.createElement("button");
+    badge.type = "button";
+    badge.id = "pendingCheckoutBadge";
+    badge.onclick = async (event) => {
+      event.stopPropagation();
+      await showCashPanel(true);
+      document.querySelector("#pendingCheckoutList button")?.focus();
+    };
+    document.querySelector("header h1").after(badge);
+  }
+  badge.hidden = !pending.length;
+  badge.disabled = host.hidden;
+  badge.textContent = "До оплати " + pending.length;
   host.innerHTML = host.hidden
     ? ""
     : pending
