@@ -288,6 +288,8 @@ function renderPendingCheckouts() {
     badge = document.createElement("button");
     badge.type = "button";
     badge.id = "pendingCheckoutBadge";
+    badge.innerHTML =
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span></span>';
     badge.onclick = async (event) => {
       event.stopPropagation();
       await showCashPanel(true);
@@ -295,9 +297,10 @@ function renderPendingCheckouts() {
     };
     document.querySelector("header h1").after(badge);
   }
-  badge.hidden = !pending.length;
   badge.disabled = host.hidden;
-  badge.textContent = "До оплати " + pending.length;
+  badge.setAttribute("aria-label", "Відкладені замовлення: " + pending.length);
+  badge.title = badge.getAttribute("aria-label");
+  badge.querySelector("span").textContent = pending.length;
   host.innerHTML = host.hidden
     ? ""
     : pending

@@ -1530,12 +1530,17 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-body:not(:has(#main[data-app-view="cash"])) #pendingCheckoutBadge {
+body:not(:has(#main[data-app-view="cash"])) header #pendingCheckoutBadge {
   display: none;
 }
-#pendingCheckoutBadge {
+header #pendingCheckoutBadge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
   color: inherit;
-  background: transparent;
+  background: transparent !important;
+  opacity: 1;
   border: 1px solid currentColor;
   border-radius: 999px;
   font-size: 11px;
