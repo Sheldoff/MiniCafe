@@ -45,3 +45,4 @@ work/tooling/node_modules/
 .idea/
 .vscode/
 .DS_Store
+.codegraph/
