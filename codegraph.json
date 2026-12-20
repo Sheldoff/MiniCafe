@@ -1,0 +1,18 @@
+{
+  "exclude": [
+    "**/.wrangler/**",
+    "**/.wrangler-auth/**",
+    "**/.dev.vars*",
+    "**/.env*",
+    "**/signing.local.json",
+    "**/recovery*/**",
+    "**/*.mcbackup",
+    "**/*Recovery-Key.json",
+    "work/android/assets/index.html",
+    "work/desktop/",
+    "work/cafe/app.py",
+    "work/cafe/desktop_engine.py",
+    "work/scripts/build_desktop.ps1"
+  ],
+  "deprioritize": ["work/tests/", "apps/online/tests/"]
+}
